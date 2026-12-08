@@ -5,8 +5,13 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 
-data class ExamDate(val session: String, val number: Int, val kind: String, val date: String, val source: String) {
-    val displayText: String get() = "$session · $number° appello · $kind · $date"
+data class Material(val id: String, val title: String, val version: String, val url: String, val sha256: String, val size: Int) {
+    val downloadable: Boolean get() = sha256.isNotEmpty()
+    val filename: String get() = "$id-$sha256.pdf"
+}
+
+data class ExamDate(val proof: String, val restriction: String, val session: String, val number: Int, val kind: String, val date: String, val source: String) {
+    val displayText: String get() = listOf("$session · $number° appello · $kind · $date", restriction).filter { it.isNotBlank() }.joinToString("\n")
 }
 
 data class PlanActivity(val year: Int, val semester: String, val title: String, val cfu: Int) {
@@ -30,6 +35,7 @@ internal fun <T> SQLiteConnection.rows(sql: String, read: (SQLiteStatement) -> T
 
 class Catalog(path: String) {
     val plans: List<StudyPlan>
+    private val materials: Map<Pair<String,String>,List<Material>>
     private val dates: Map<Pair<String,String>, List<ExamDate>>
     private val activities: Map<String, List<PlanActivity>>
     private val byPlan: Map<String, List<Course>>
@@ -41,8 +47,11 @@ class Catalog(path: String) {
             plans = db.rows("SELECT id,title,source FROM plans ORDER BY id DESC") {
                 StudyPlan(it.getText(0), it.getText(1), it.getText(2))
             }
-            dates = db.rows("SELECT plan,course,session,number,kind,date,source FROM dates ORDER BY date") {
-                (it.getText(0) to it.getText(1)) to ExamDate(it.getText(2), it.getInt(3), it.getText(4), it.getText(5), it.getText(6))
+            materials = db.rows("SELECT plan,course,id,title,version,url,sha256,size FROM materials ORDER BY title") {
+                (it.getText(0) to it.getText(1)) to Material(it.getText(2),it.getText(3),it.getText(4),it.getText(5),it.getText(6),it.getInt(7))
+            }.groupBy({ it.first }, { it.second })
+            dates = db.rows("SELECT plan,course,session,number,kind,date,source,sitting FROM dates ORDER BY date") {
+                (it.getText(0) to it.getText(1)) to ExamDate(it.getText(7) + "/" + it.getText(4), "", it.getText(2), it.getInt(3), it.getText(4), it.getText(5), it.getText(6))
             }.groupBy({ it.first }, { it.second })
             activities = db.rows("SELECT plan,year,semester,title,cfu FROM activities ORDER BY year,semester,title") {
                 it.getText(0) to PlanActivity(it.getInt(1), it.getText(2), it.getText(3), it.getInt(4))
@@ -66,6 +75,8 @@ class Catalog(path: String) {
             }
         } finally { db.close() }
     }
+
+    fun materials(plan: String, course: String): List<Material> = materials[plan to course].orEmpty()
 
     fun examDates(plan: String, course: String): List<ExamDate> = dates[plan to course].orEmpty()
 

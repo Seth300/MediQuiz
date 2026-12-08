@@ -10,18 +10,26 @@
 <label>Anno accademico<input id="year" required placeholder="2026/27"></label><label>Fonte ufficiale<input id="source" type="url" required></label>
 <label>Programma<textarea id="body" rows="12" required></textarea></label>
 <button>Pubblica</button><button type="button" id="withdraw">Ritira</button><button type="button" id="refresh">Ricarica</button>
-<button type="button" id="logout">Esci</button></form><output id="message" aria-live="polite"></output>
+<button type="button" id="logout">Esci</button></form><section id="calendar" hidden><h2>Appelli</h2>
+<form id="settings"><label>Indice UniNA<input id="index" type="url" required></label>
+<label>Anno di validità<input id="validity" required></label><label>Frequenza in ore<input id="hours" type="number" min="1" max="8760" required></label>
+<button>Salva e richiedi acquisizione</button></form>
+<label>Prova da correggere o verificare<select id="proof"></select></label>
+<form id="dateform" hidden><label>Data<input id="day" type="date" required></label>
+<label>Ammissibilità<input id="restriction"></label><button>Pubblica correzione</button>
+<button type="button" id="retiredate">Ritira prova</button></form><ul id="issues"></ul></section><output id="message" aria-live="polite"></output>
 <script type="module">
 const el = id => document.getElementById(id);
-let token, revision, changes = [];
+let token, revision, changes = [], proofs = [];
 async function request(path, payload) {
   const root = new URL(el('base').value);
   if (root.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(root.hostname)) throw Error('Usare HTTPS');
   const headers = {'Content-Type':'application/json', apikey:el('key').value};
   if (token) headers.Authorization = 'Bearer ' + token;
   const response = await fetch(new URL(path, root), {method:'POST', headers, body:JSON.stringify(payload)});
-  const data = await response.json();
-  if (!response.ok) throw Error(data.message || data.error_description || response.status);
+  const content = await response.text();
+  const data = content ? JSON.parse(content) : null;
+  if (!response.ok) throw Error(data?.message || data?.error_description || response.status);
   return data;
 }
 function action(fn) {
@@ -43,6 +51,21 @@ async function reload() {
   revision = result.revision;
   changes = result.changes;
   select();
+  const dashboard = await request('/rest/v1/rpc/calendar_dashboard',{});
+  el('index').value = dashboard.config.index_url;
+  el('validity').value = dashboard.config.academic_year;
+  el('hours').value = dashboard.config.interval_hours;
+  const byID = new Map((result.dates || []).map(row => [row.proof,row]));
+  for (const issue of dashboard.review) {
+    if (issue.candidate.proof) byID.set(issue.identity,issue.candidate);
+  }
+  proofs = Array.from(byID.values());
+  el('proof').replaceChildren(...proofs.map((row,i) => new Option(row.proof,String(i))));
+  el('issues').replaceChildren(...dashboard.review.map(issue => {
+    const li = document.createElement('li'); li.textContent = issue.identity + ' · ' + issue.reason; return li;
+  }));
+  dateSelected();
+  el('calendar').hidden = false;
 }
 el('login').onsubmit = action(async () => {
   token = null;
@@ -60,6 +83,26 @@ async function publish(retired) {
     p_body:el('body').value,p_source:el('source').value,p_academic_year:el('year').value,p_expected:revision,p_retired:retired});
   await reload();
 }
+function dateSelected() {
+  const row = proofs[Number(el('proof').value)];
+  el('dateform').hidden = !row;
+  el('day').value = row?.date || '';
+  el('restriction').value = row?.restriction || '';
+}
+async function setDate(retired) {
+  const row = proofs[Number(el('proof').value)];
+  const data = {...row, date:el('day').value, restriction:el('restriction').value};
+  delete data.retired;
+  await request('/rest/v1/rpc/review_date',{p_data:data,p_retired:retired,p_expected:revision});
+  await reload();
+}
+el('settings').onsubmit = action(async () => {
+  await request('/rest/v1/rpc/calendar_settings',{p_url:el('index').value,p_year:el('validity').value,p_hours:Number(el('hours').value)});
+  el('message').textContent = 'Acquisizione richiesta al prossimo passaggio del processo pianificato.';
+});
+el('dateform').onsubmit = action(() => setDate(false));
+el('retiredate').onclick = action(() => setDate(true));
+el('proof').onchange = dateSelected;
 el('target').onchange = select;
 el('editor').onsubmit = action(() => publish(false));
 el('withdraw').onclick = action(() => publish(true));

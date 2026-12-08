@@ -94,7 +94,7 @@ class CatalogActivity : ComponentActivity() {
                             }
                         }
                         if (BuildConfig.CATALOG_API.isNotBlank()) item {
-                            TextButton(enabled = !busy, onClick = { sync() }) { Text("Aggiorna programmi") }
+                            TextButton(enabled = !busy, onClick = { sync() }) { Text("Aggiorna programmi e appelli") }
                             if (syncMessage.isNotEmpty()) Text(syncMessage)
                         }
                         if (matches.isEmpty()) item { Text("Nessun esame corrisponde alla ricerca.") }
@@ -121,13 +121,16 @@ class CatalogActivity : ComponentActivity() {
                         }
                         if (course.id == "au2") item { Button(onClick = { practicing = true }) { Text("Quiz offline · banca di test") } }
                         else item { Text("Quiz · Nessun quesito pubblicato") }
-                        val dates = catalog.examDates(plan.id, course.id)
+                        val dates = updates.examDates(plan.id, course.id)
                         if (dates.isEmpty()) item { Text("Appelli · Nessun contenuto pubblicato") }
                         else {
                             item { SourceButton("Appelli · Fonte UniNA (online)", dates.first().source) }
                             items(dates) { Text(it.displayText) }
                         }
-                        items(listOf("Materiali", "Esperienze approvate")) { Text("$it · Nessun contenuto pubblicato") }
+                        val materials = catalog.materials(plan.id, course.id)
+                        if (materials.isEmpty()) item { Text("Materiali · Nessun contenuto pubblicato") }
+                        items(materials, key = { it.id }) { MaterialCard(it, ::openSource) }
+                        item { Text("Esperienze approvate · Nessun contenuto pubblicato") }
                     }
                 }
             }
@@ -136,12 +139,14 @@ class CatalogActivity : ComponentActivity() {
 
     @Composable
     private fun SourceButton(label: String, url: String) {
-        TextButton(onClick = {
+        TextButton(onClick = { openSource(url) }) { Text(label) }
+    }
+
+    private fun openSource(url: String) {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
                 android.widget.Toast.makeText(this, "Browser non disponibile", android.widget.Toast.LENGTH_SHORT).show()
             }
-        }) { Text(label) }
     }
 }
 

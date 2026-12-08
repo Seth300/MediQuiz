@@ -28,6 +28,8 @@ def build(path):
                 FOREIGN KEY(plan,course,module) REFERENCES placements(plan,course,module));
             CREATE TABLE dates(plan TEXT REFERENCES plans, course TEXT REFERENCES courses, sitting TEXT, session TEXT,
                 number INTEGER, kind TEXT, date TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY(sitting,kind));
+            CREATE TABLE materials(id TEXT PRIMARY KEY,plan TEXT REFERENCES plans,course TEXT REFERENCES courses,
+                title TEXT, version TEXT, url TEXT, sha256 TEXT, size INTEGER);
             CREATE TABLE activities(plan TEXT REFERENCES plans, year INT, semester TEXT, title TEXT, cfu INTEGER,
                 PRIMARY KEY(plan,year,semester,title));
             CREATE TABLE programs(plan TEXT, course TEXT, module TEXT, academic_year TEXT, acquired TEXT, body TEXT,
@@ -37,7 +39,7 @@ def build(path):
             CREATE TABLE options(question INTEGER REFERENCES quiz, id INTEGER, label TEXT, PRIMARY KEY(question,id));
             CREATE TABLE aliases(alias TEXT PRIMARY KEY, course TEXT REFERENCES courses);
         """)
-        for table in ("plans", "courses", "placements", "sheets", "programs", "activities", "dates", "aliases"):
+        for table in ("plans", "courses", "placements", "sheets", "programs", "activities", "materials", "dates", "aliases"):
             rows = read(table)
             params = ",".join("?" for _ in rows[0])
             db.executemany(f"INSERT INTO {table} VALUES ({params})", rows)

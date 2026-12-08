@@ -43,3 +43,4 @@ app/release/baselineProfiles/0/app-release.dm
 __pycache__/
 ios/MediQuiz.xcodeproj/
 ios/MediQuiz/Info.plist
+node_modules/

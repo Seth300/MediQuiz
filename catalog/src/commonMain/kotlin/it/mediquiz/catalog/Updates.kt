@@ -17,6 +17,8 @@ class Updates(private val path: String, private val catalog: Catalog) {
         open { db ->
             db.prepare("CREATE TABLE IF NOT EXISTS cursor(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)").use { it.step() }
             db.prepare("INSERT OR IGNORE INTO cursor VALUES(1,-1)").use { it.step() }
+            db.prepare("""CREATE TABLE IF NOT EXISTS dates(proof TEXT PRIMARY KEY,plan TEXT,course TEXT,
+                session TEXT,number INTEGER,kind TEXT,date TEXT,source TEXT,restriction TEXT,retired INTEGER)""").use { it.step() }
             db.prepare("""CREATE TABLE IF NOT EXISTS programs(plan TEXT,course TEXT,module TEXT,
                 body TEXT, source TEXT, retired INTEGER, PRIMARY KEY(plan,course,module))""").use { it.step() }
         }
@@ -37,6 +39,22 @@ class Updates(private val path: String, private val catalog: Catalog) {
                 val current = db.rows("SELECT revision FROM cursor") { it.getLong(0) }.single()
                 require(current == base && (full || next >= current)) { "Aggiornamento superato" }
                 if (full) db.prepare("DELETE FROM programs").use { it.step() }
+                if (full) db.prepare("DELETE FROM dates").use { it.step() }
+                for (value in packet["dates"]?.jsonArray.orEmpty()) {
+                    val entry = value.jsonObject
+                    fun field(key: String) = entry.getValue(key).jsonPrimitive.content
+                    val plan = field("plan")
+                    val course = field("course")
+                    require(catalog.search(plan, 0, "").any { it.id == course })
+                    require(field("date").matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) && field("source").startsWith("https://"))
+                    db.prepare("INSERT OR REPLACE INTO dates VALUES(?,?,?,?,?,?,?,?,?,?)").use {
+                        it.bindText(1,field("proof")); it.bindText(2,plan); it.bindText(3,course)
+                        it.bindText(4,field("session")); it.bindInt(5,entry.getValue("number").jsonPrimitive.int)
+                        it.bindText(6,field("kind")); it.bindText(7,field("date")); it.bindText(8,field("source"))
+                        it.bindText(9,field("restriction")); it.bindInt(10,if (entry.getValue("retired").jsonPrimitive.boolean) 1 else 0)
+                        it.step()
+                    }
+                }
                 for (value in packet.getValue("changes").jsonArray) {
                     val entry = value.jsonObject
                     fun field(key: String) = entry.getValue(key).jsonPrimitive.content
@@ -63,6 +81,19 @@ class Updates(private val path: String, private val catalog: Catalog) {
                 throw failure
             }
         }
+    }
+
+    fun examDates(plan: String, course: String): List<ExamDate> = open { db ->
+        val dates = catalog.examDates(plan,course).associateBy { it.proof }.toMutableMap()
+        db.prepare("SELECT proof,restriction,session,number,kind,date,source,retired FROM dates WHERE plan=? AND course=?").use {
+            it.bindText(1,plan); it.bindText(2,course)
+            while (it.step()) {
+                val key = it.getText(0)
+                if (it.getInt(7) == 1) dates.remove(key)
+                else dates[key] = ExamDate(key,it.getText(1),it.getText(2),it.getInt(3),it.getText(4),it.getText(5),it.getText(6))
+            }
+        }
+        dates.values.sortedWith(compareBy({ it.date }, { if (it.kind == "scritto") 0 else 1 }))
     }
 
     fun program(plan: String, course: String, term: Term): PublishedProgram = open { db ->

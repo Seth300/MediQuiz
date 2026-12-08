@@ -31,7 +31,7 @@ begin
         raise exception 'Verificare testo, fonte HTTPS e anno accademico';
     end if;
     select revision into current_revision from public.catalog_version where singleton for update;
-    if current_revision <> p_expected then raise exception 'Revisione superata: ricaricare il dato'; end if;
+    if current_revision is distinct from p_expected then raise exception 'Revisione superata: ricaricare il dato'; end if;
     current_revision := current_revision + 1;
     insert into public.program_history(revision,plan,course,module,body,source,academic_year,retired,author_id)
     values(current_revision,p_plan,p_course,p_module,p_body,p_source,p_academic_year,p_retired,auth.uid());

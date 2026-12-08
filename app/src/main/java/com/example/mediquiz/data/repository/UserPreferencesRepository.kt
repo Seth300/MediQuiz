@@ -40,7 +40,7 @@ class UserPreferencesRepository @Inject constructor(
             }
         }
         .map { preferences ->
-            preferences[PreferencesKeys.SELECTED_EXAM_ID]
+            preferences[PreferencesKeys.SELECTED_EXAM_ID]?.let { if (it == "mi1") "mei" else it }
         }
 
     val selectedCountFlow: Flow<Int?> = context.dataStore.data

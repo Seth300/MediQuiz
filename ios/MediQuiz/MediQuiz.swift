@@ -48,12 +48,12 @@ struct CatalogScreen: View {
                         }
                     }
                     if feed.configured {
-                        Button("Aggiorna programmi") { Task { await feed.synchronize() } }.disabled(feed.busy)
+                        Button("Aggiorna programmi e appelli") { Task { await feed.synchronize() } }.disabled(feed.busy)
                         if !feed.status.isEmpty { Text(feed.status) }
                     }
                     ForEach(courses, id: \.id) { course in
                         NavigationLink {
-                            CourseScreen(feed: feed, plan: plan, course: course, dates: catalog.examDates(plan: plan.id, course: course.id))
+                            CourseScreen(feed: feed, plan: plan, course: course, materials: catalog.materials(plan: plan.id, course: course.id))
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(course.title)
@@ -89,7 +89,8 @@ struct CourseScreen: View {
     @ObservedObject var feed: ProgramFeed
     let plan: StudyPlan
     let course: Course
-    let dates: [ExamDate]
+    let materials: [MediCatalog.Material]
+    var dates: [ExamDate] { feed.local.examDates(plan: plan.id, course: course.id) }
 
     var body: some View {
         List {
@@ -117,9 +118,11 @@ struct CourseScreen: View {
                 if let source = dates.first?.source, let url = URL(string: source) { Link("Fonte UniNA (online)", destination: url) }
                 ForEach(dates.indices, id: \.self) { Text(dates[$0].displayText) }
             }
-            ForEach(["Materiali", "Esperienze approvate"], id: \.self) { section in
-                Section(section) { Text("Nessun contenuto pubblicato") }
+            Section("Materiali") {
+                if materials.isEmpty { Text("Nessun contenuto pubblicato") }
+                ForEach(materials, id: \.id) { MaterialRow(item: $0) }
             }
+            Section("Esperienze approvate") { Text("Nessun contenuto pubblicato") }
         }
         .navigationTitle(course.title)
         .navigationBarTitleDisplayMode(.inline)
