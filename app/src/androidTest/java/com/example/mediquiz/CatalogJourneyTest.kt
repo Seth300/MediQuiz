@@ -8,10 +8,21 @@ import org.junit.Test
 class CatalogJourneyTest {
     @get:Rule val app = createAndroidComposeRule<CatalogActivity>()
 
+    private fun searchAndOpen(query: String, title: String, section: String) {
+        val list = app.onNode(hasScrollAction() and !hasSetTextAction())
+        list.performScrollToIndex(0)
+        val search = app.onNode(hasSetTextAction())
+        search.performClick()
+        search.performTextReplacement(query)
+        search.performImeAction()
+        list.performScrollToNode(hasText(section))
+        list.performScrollToNode(hasText(title))
+        app.onNodeWithText(title).performClick()
+    }
+
     @Test fun offlineCatalogProgramAndPilot() {
         app.onNodeWithText("Immatricolati dal 2025/26").performClick()
-        app.onNode(hasSetTextAction()).performTextInput("Istologia")
-        app.onNodeWithText("Istologia ed embriologia umana").performClick()
+        searchAndOpen("Istologia", "Istologia ed embriologia umana", "Anno 1 · Semestre 2")
         app.onNodeWithText("10) Gastrulazione", substring = true).assertExists()
         app.onNodeWithText("Quiz dell’esame").performClick()
         app.onNodeWithText("Nessun quesito pubblicato per questo esame.").assertExists()
@@ -20,8 +31,7 @@ class CatalogJourneyTest {
         app.onNodeWithText("Torna al catalogo").performClick()
         app.onNodeWithText("Cambia piano", substring = true).performClick()
         app.onNodeWithText("Immatricolati dal 2019/20 al 2023/24").performClick()
-        app.onNode(hasSetTextAction()).performTextInput("mi1")
-        app.onNodeWithText("Microbiologia ed immunologia").performClick()
+        searchAndOpen("mi1", "Microbiologia ed immunologia", "Anno 2 · Semestre 2")
         app.onNodeWithText("Quiz dell’esame").performClick()
         val tools = app.onNode(hasScrollAction())
         tools.performScrollToNode(hasText("Statistiche dell’esame"))
@@ -37,10 +47,7 @@ class CatalogJourneyTest {
         tools.performScrollToNode(hasText("Torna alla scheda"))
         app.onNodeWithText("Torna alla scheda").performClick()
         app.onNodeWithText("Torna al catalogo").performClick()
-        app.onNode(hasSetTextAction()).performTextClearance()
-        app.onNode(hasSetTextAction()).performTextInput("Anatomia umana 2")
-        app.onNodeWithText("Anno 2 · Semestre 2").assertExists()
-        app.onNodeWithText("Anatomia umana II").performClick()
+        searchAndOpen("Anatomia umana 2", "Anatomia umana II", "Anno 2 · Semestre 2")
         app.onNodeWithText("Quiz dell’esame").performClick()
         app.onNodeWithText("Quiz offline · banca di test").performClick()
         app.onNodeWithText("Avvia quiz").performClick()

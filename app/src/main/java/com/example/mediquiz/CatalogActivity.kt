@@ -115,8 +115,15 @@ class CatalogActivity : ComponentActivity() {
                         } else if (course == null) {
                             item { Text("Catalogo degli esami", style = MaterialTheme.typography.headlineMedium) }
                             item { TextButton(onClick = { planId = null }) { Text("${plan.title} · Cambia piano") } }
-                            item { OutlinedTextField(query, { query = it }, label = { Text("Cerca un esame") },
-                                leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                            item {
+                                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                                OutlinedTextField(query, { query = it }, label = { Text("Cerca un esame") },
+                                    leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true,
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }),
+                                    modifier = Modifier.fillMaxWidth())
+                            }
                             item { var expanded by remember { mutableStateOf(false) }
                                 Box {
                                     OutlinedButton(onClick = { expanded = true }) { Text(if (year == 0) "Tutti gli anni" else "Anno $year") }
