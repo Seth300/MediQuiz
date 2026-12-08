@@ -1,2 +1,50 @@
 # MediQuiz
 App Android sviluppata per semplificare la preparazione per gli esami di Medicina dell'Università Federico II di Napoli. Permette di svolgere vari test personalizzati sulle materie dei corsi. Non associata o sviluppata dall'Università.
+
+## Catalogo mobile offline
+
+Il modulo Kotlin Multiplatform `catalog` legge il pacchetto SQLite distribuito con entrambe le app. Il catalogo copre i tre piani della pagina Curriculum di Medicina e Chirurgia. La scelta del piano viene conservata sul dispositivo. I documenti originali si aprono nel browser. Il programma acquisito, gli appelli inclusi e il quiz pilota si leggono senza connessione.
+
+| Immatricolazione | I | II | III | IV | V | VI |
+|---|---:|---:|---:|---:|---:|---:|
+| Dal 2019/20 al 2023/24 | 7 | 7 | 7 | 8 | 7 | 5 |
+| Nel 2024/25 | 7 | 3 | 6 | 8 | 6 | 4 |
+| Dal 2025/26 | 6 | 4 | 6 | 8 | 6 | 4 |
+
+La tabella conta le schede di insegnamento. Nel piano storico comprende le prove in itinere con denominazione propria. Nei due nuovi piani un corso integrato annuale ha una sola scheda con entrambi i moduli. ADE, tirocinio e tesi sono consultabili tra le altre attività. I piani e le collocazioni per semestre sono in `catalog/data/`. [Curriculum UniNA](https://m39.corsidistudio.unina.it/?page_id=44) · [Regolamenti UniNA](https://m39.corsidistudio.unina.it/?page_id=25)
+
+### Prova su Android e iOS
+
+1. **Android.** Con JDK 17 e Android SDK 36, eseguire `bash gradlew :app:installDebug` su un dispositivo collegato. L’ID di installazione è `com.example.mediquiz`. Per l’aggiornamento in sede occorre la stessa firma della versione precedente. L’area quiz Android preesistente è accessibile dal catalogo.
+2. **iOS.** Su macOS con Xcode, JDK 17 e XcodeGen, entrare in `ios`, eseguire `xcodegen generate`, aprire `MediQuiz.xcodeproj` e avviare lo scheme MediQuiz su iOS 16 o successivo. Per un iPhone fisico selezionare il team di firma. La build Xcode compila anche il framework Kotlin. Per una prova da installazione pulita completare prima la build, poi installare l’app e attivare la modalità aereo prima della prima apertura.
+3. **Istologia.** Scegliere «Immatricolati dal 2025/26», filtrare il primo anno e cercare «Istologia». Aprire la scheda e leggere i dieci punti del programma. Per il primo appello invernale il pacchetto riporta scritto il 18 e orale il 19 gennaio 2027. Per Biochimica umana e biologia molecolare le prime due date sono l’11 e il 12 gennaio.
+4. **Anatomia.** Cambiare piano scegliendo «dal 2019/20 al 2023/24». Cercare «Anatomia umana 2», aprire «Quiz offline · banca di test», scegliere un argomento e completare fino a cinque domande. Riaprire l’app per consultare le risposte corrette e gli errori. Lo storico salva revisione, opzione scelta e soluzione mostrata.
+5. **Sezione vuota.** Nel piano 2025/26 cercare «Fisica». La scheda è consultabile anche senza programma, appelli o quiz pubblicati.
+
+### Provenienza e riscontri aperti
+
+- Le schede e i documenti del pacchetto sono stati censiti l’8 dicembre 2026. Per il 2024/25 è stata usata la versione del piano identificata nella pagina Regolamenti. La pagina Schede rimanda anche a un regolamento previgente. Gli iscritti prima del 2019/20 richiedono un censimento distinto. [Schede UniNA](https://m39.corsidistudio.unina.it/?page_id=48)
+- Per «Anatomia patologica sistematica» la colonna della scheda rimanda a un file denominato Reumatologia. L’associazione richiede verifica. Per «Malattie oncologiche ed ematologiche» la riga consultata presenta il calendario e manca il collegamento alla scheda. Chimica, Fisica e Biologia del primo semestre hanno lo stesso limite. Le associazioni effettivamente pubblicate sono in `sheets.tsv`; il testo offline acquisito è in `programs.tsv`.
+- La scheda di Istologia contiene il testo italiano della sezione «PROGRAMMA LEZIONI». Gli appelli provengono dal secondo ciclo. I due corsi con titolo riconciliato hanno nove appelli e diciotto prove ciascuno. La denominazione «Basi della medicina ed etica medica» richiede riscontro con «etica clinica». [Scheda di Istologia](https://m39.corsidistudio.unina.it/wp-content/uploads/sites/7/2026/09/IEU-Istologia_Scheda-corso-integrato-2026_2027.pdf) · [Appelli del secondo ciclo](https://m39.corsidistudio.unina.it/?p=6271)
+- La banca storica è una **fixture di test**, etichettata in entrambe le app. Su 255 ID distinti di Anatomia II, 254 superano i controlli su esame, argomento, opzioni e soluzione univoca. Il quesito 131 contiene due opzioni con lo stesso testo. Restano aperte revisione scientifica delle soluzioni e associazione ai moduli annuali dei piani più recenti. Gli alias storici sono in `aliases.tsv`.
+- Il database Room installato passa dalla versione 7 alla 8. Il refresh convalida i dati prima della transazione e conserva le righe storiche usate dagli errori. Per un quesito corretto crea una nuova versione locale. Un ritiro lo esclude dalla selezione di nuovi quiz. L’area storica e la banca pilota mantengono le proprie statistiche.
+
+### Riprodurre le verifiche
+
+Dalla radice, `python3 catalog/build_seed.py` ricostruisce il database dai dati versionati. `python3 catalog/importers/cycle.py` stampa un’anteprima TSV del secondo ciclo. Conservare l’ultima versione verificata se l’estrazione fallisce. Confrontare le nuove righe prima di modificare il pacchetto.
+
+```sh
+bash gradlew :catalog:jvmTest :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+adb shell cmd connectivity airplane-mode enable
+bash gradlew :app:connectedDebugAndroidTest
+```
+
+Per iOS, eseguire Product → Test nello scheme MediQuiz su simulatore. Il workflow Mobile esegue build, test e caricamento degli artefatti. La build iOS per simulatore si installa con `xcrun simctl install booted MediQuiz.app`.
+
+### Pubblicazione pilota dei programmi
+
+Applicare `backend/schema.sql` e `backend/targets.sql` a un nuovo progetto di test Supabase. Creare un utente Auth per l’editore e inserire il relativo UUID in `public.catalog_admins` dalla console del proprietario. Servire `backend/admin` con `python3 -m http.server 3000 --directory backend/admin`, aprire il pannello e accedere con URL progetto, chiave pubblicabile, email e password. Il server controlla il ruolo a ogni pubblicazione.
+
+Per Android impostare `CATALOG_API` e `CATALOG_KEY` nelle proprietà Gradle locali. Per iOS usare gli omonimi build settings del target o passarli a xcodebuild. Entrambi i client accettano l’URL HTTPS del progetto e la chiave pubblicabile. La prima build funziona anche senza configurazione del servizio.
+
+Nel pannello scegliere piano, insegnamento e modulo, inserire programma, fonte HTTPS e anno, quindi pubblicare. Sul telefono toccare «Aggiorna programmi» o riportare l’app in primo piano. Aprire la scheda, disconnettere il telefono e riaprirla. Ripetere dopo «Ritira». La revisione e le modifiche locali sono salvate nella stessa transazione. Lo storico server conserva autore e data. Il circuito riguarda i programmi; calendario e materiali non dispongono ancora del flusso editoriale completo.

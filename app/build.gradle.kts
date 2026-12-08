@@ -12,6 +12,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        for (name in listOf("CATALOG_API", "CATALOG_KEY")) {
+            val value = providers.gradleProperty(name).orElse("").get()
+            require(value.none { it == '"' || it == '\\' || it.isWhitespace() })
+            buildConfigField("String", name, "\"$value\"")
+        }
         applicationId = "com.example.mediquiz"
         minSdk = 24
         targetSdk = 36
@@ -38,6 +43,7 @@ android {
         jvmTarget = "11"
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }

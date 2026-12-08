@@ -21,6 +21,12 @@ struct MediQuizApp: App {
 
 struct CatalogScreen: View {
     let catalog: Catalog
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var feed: ProgramFeed
+    init(catalog: Catalog) {
+        self.catalog = catalog
+        _feed = StateObject(wrappedValue: ProgramFeed(catalog: catalog))
+    }
     @AppStorage("catalogPlan") private var planID = ""
     @State private var year = 0
     @State private var query = ""
@@ -41,9 +47,13 @@ struct CatalogScreen: View {
                             ForEach(1...6, id: \.self) { Text("Anno \($0)").tag($0) }
                         }
                     }
+                    if feed.configured {
+                        Button("Aggiorna programmi") { Task { await feed.synchronize() } }.disabled(feed.busy)
+                        if !feed.status.isEmpty { Text(feed.status) }
+                    }
                     ForEach(courses, id: \.id) { course in
                         NavigationLink {
-                            CourseScreen(plan: plan, course: course)
+                            CourseScreen(feed: feed, plan: plan, course: course, dates: catalog.examDates(plan: plan.id, course: course.id))
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(course.title)
@@ -68,12 +78,18 @@ struct CatalogScreen: View {
                 .navigationTitle("Scegli il piano di studi")
             }
         }
+        .task { await feed.synchronize() }
+        .onChange(of: phase) { state in
+            if state == .active { Task { await feed.synchronize() } }
+        }
     }
 }
 
 struct CourseScreen: View {
+    @ObservedObject var feed: ProgramFeed
     let plan: StudyPlan
     let course: Course
+    let dates: [ExamDate]
 
     var body: some View {
         List {
@@ -86,16 +102,22 @@ struct CourseScreen: View {
             }
             ForEach(course.terms, id: \.semester) { term in
                 Section(term.module.isEmpty ? "Programma" : "Modulo \(term.module)") {
-                    Text(term.program ?? "Programma offline non disponibile")
-                    if let sheet = term.sheet, let url = URL(string: sheet) {
-                        Link("Scheda UniNA 2026/27 (online)", destination: url)
+                    let published = feed.local.program(plan: plan.id, course: course.id, term: term)
+                    Text(published.text ?? "Programma offline non disponibile")
+                    if let sheet = published.source, let url = URL(string: sheet) {
+                        Link("Fonte del programma (online)", destination: url)
                     }
                 }
             }
             if course.id == "au2" {
                 NavigationLink("Quiz offline · banca di test") { PracticeScreen() }
             } else { Text("Quiz · Nessun quesito pubblicato") }
-            ForEach(["Appelli", "Materiali", "Esperienze approvate"], id: \.self) { section in
+            Section("Appelli") {
+                if dates.isEmpty { Text("Nessun contenuto pubblicato") }
+                if let source = dates.first?.source, let url = URL(string: source) { Link("Fonte UniNA (online)", destination: url) }
+                ForEach(dates.indices, id: \.self) { Text(dates[$0].displayText) }
+            }
+            ForEach(["Materiali", "Esperienze approvate"], id: \.self) { section in
                 Section(section) { Text("Nessun contenuto pubblicato") }
             }
         }

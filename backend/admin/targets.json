@@ -1,0 +1,710 @@
+[
+  {
+    "plan": "2025",
+    "course": "chimica",
+    "module": "",
+    "label": "2025 · Chimica e propedeutica biochimica"
+  },
+  {
+    "plan": "2025",
+    "course": "fisica",
+    "module": "",
+    "label": "2025 · Fisica"
+  },
+  {
+    "plan": "2025",
+    "course": "biologia",
+    "module": "",
+    "label": "2025 · Biologia"
+  },
+  {
+    "plan": "2025",
+    "course": "istologia",
+    "module": "",
+    "label": "2025 · Istologia ed embriologia umana"
+  },
+  {
+    "plan": "2025",
+    "course": "etica",
+    "module": "",
+    "label": "2025 · Basi della medicina ed etica clinica"
+  },
+  {
+    "plan": "2025",
+    "course": "biochimica-mol",
+    "module": "",
+    "label": "2025 · Biochimica umana e biologia molecolare"
+  },
+  {
+    "plan": "2025",
+    "course": "statistica",
+    "module": "",
+    "label": "2025 · Statistica ed informatica medica"
+  },
+  {
+    "plan": "2025",
+    "course": "anatomia",
+    "module": "1",
+    "label": "2025 · Anatomia umana · Modulo 1"
+  },
+  {
+    "plan": "2025",
+    "course": "fisiologia",
+    "module": "1",
+    "label": "2025 · Fisiologia umana · Modulo 1"
+  },
+  {
+    "plan": "2025",
+    "course": "anatomia",
+    "module": "2",
+    "label": "2025 · Anatomia umana · Modulo 2"
+  },
+  {
+    "plan": "2025",
+    "course": "fisiologia",
+    "module": "2",
+    "label": "2025 · Fisiologia umana · Modulo 2"
+  },
+  {
+    "plan": "2025",
+    "course": "mei",
+    "module": "",
+    "label": "2025 · Microbiologia ed immunologia"
+  },
+  {
+    "plan": "2025",
+    "course": "patologia",
+    "module": "",
+    "label": "2025 · Patologia generale"
+  },
+  {
+    "plan": "2025",
+    "course": "metodologia",
+    "module": "1",
+    "label": "2025 · Metodologia clinica medico-chirurgica · Modulo 1"
+  },
+  {
+    "plan": "2025",
+    "course": "igiene",
+    "module": "",
+    "label": "2025 · Igiene e medicina del territorio"
+  },
+  {
+    "plan": "2025",
+    "course": "farmacologia",
+    "module": "1",
+    "label": "2025 · Farmacologia e tossicologia medica · Modulo 1"
+  },
+  {
+    "plan": "2025",
+    "course": "farmacologia",
+    "module": "2",
+    "label": "2025 · Farmacologia e tossicologia medica · Modulo 2"
+  },
+  {
+    "plan": "2025",
+    "course": "quadri",
+    "module": "",
+    "label": "2025 · Anatomia patologica: quadri morfologici e tecniche di laboratorio"
+  },
+  {
+    "plan": "2025",
+    "course": "fisiopatologia",
+    "module": "",
+    "label": "2025 · Fisiopatologia generale"
+  },
+  {
+    "plan": "2025",
+    "course": "metodologia",
+    "module": "2",
+    "label": "2025 · Metodologia clinica medico-chirurgica · Modulo 2"
+  },
+  {
+    "plan": "2025",
+    "course": "infettive-micro",
+    "module": "",
+    "label": "2025 · Malattie infettive e microbiologia clinica"
+  },
+  {
+    "plan": "2025",
+    "course": "laboratorio",
+    "module": "",
+    "label": "2025 · Medicina di laboratorio"
+  },
+  {
+    "plan": "2025",
+    "course": "immuno-reuma",
+    "module": "",
+    "label": "2025 · Immunologia clinica e allergologia, malattie cutanee e veneree e reumatologia"
+  },
+  {
+    "plan": "2025",
+    "course": "endocrino",
+    "module": "",
+    "label": "2025 · Malattie del sistema endocrino e dell’apparato digerente"
+  },
+  {
+    "plan": "2025",
+    "course": "sistematica",
+    "module": "",
+    "label": "2025 · Anatomia patologica sistematica"
+  },
+  {
+    "plan": "2025",
+    "course": "uropoietico",
+    "module": "",
+    "label": "2025 · Malattie dell’apparato uropoietico"
+  },
+  {
+    "plan": "2025",
+    "course": "cardioresp",
+    "module": "",
+    "label": "2025 · Malattie dell’apparato cardiovascolare e respiratorio"
+  },
+  {
+    "plan": "2025",
+    "course": "locomotore",
+    "module": "",
+    "label": "2025 · Malattie dell’apparato locomotore, medicina fisica e riabilitativa e medicina dello sport"
+  },
+  {
+    "plan": "2025",
+    "course": "senso",
+    "module": "",
+    "label": "2025 · Patologie della testa e del collo - organi di senso"
+  },
+  {
+    "plan": "2025",
+    "course": "oncologia",
+    "module": "",
+    "label": "2025 · Malattie oncologiche ed ematologiche"
+  },
+  {
+    "plan": "2025",
+    "course": "immagini",
+    "module": "",
+    "label": "2025 · Diagnostica per immagini e radioterapia"
+  },
+  {
+    "plan": "2025",
+    "course": "neuro",
+    "module": "",
+    "label": "2025 · Scienze neurologiche e psichiatriche"
+  },
+  {
+    "plan": "2025",
+    "course": "legale",
+    "module": "",
+    "label": "2025 · Medicina legale e medicina del lavoro"
+  },
+  {
+    "plan": "2025",
+    "course": "chirurgia",
+    "module": "",
+    "label": "2025 · Chirurgia generale"
+  },
+  {
+    "plan": "2025",
+    "course": "emergenze",
+    "module": "",
+    "label": "2025 · Emergenze mediche e chirurgiche"
+  },
+  {
+    "plan": "2025",
+    "course": "clinica",
+    "module": "",
+    "label": "2025 · Medicina clinica"
+  },
+  {
+    "plan": "2025",
+    "course": "ginecologia",
+    "module": "",
+    "label": "2025 · Ginecologia ed ostetricia"
+  },
+  {
+    "plan": "2025",
+    "course": "pediatria",
+    "module": "",
+    "label": "2025 · Pediatria"
+  },
+  {
+    "plan": "2024",
+    "course": "etica",
+    "module": "1",
+    "label": "2024 · Basi della medicina ed etica clinica · Modulo 1"
+  },
+  {
+    "plan": "2024",
+    "course": "chimica",
+    "module": "",
+    "label": "2024 · Chimica e propedeutica biochimica"
+  },
+  {
+    "plan": "2024",
+    "course": "fisica-medica",
+    "module": "",
+    "label": "2024 · Fisica medica"
+  },
+  {
+    "plan": "2024",
+    "course": "biologia-genetica",
+    "module": "",
+    "label": "2024 · Biologia cellulare e molecolare e genetica medica"
+  },
+  {
+    "plan": "2024",
+    "course": "istologia",
+    "module": "",
+    "label": "2024 · Istologia ed embriologia umana"
+  },
+  {
+    "plan": "2024",
+    "course": "biochimica",
+    "module": "",
+    "label": "2024 · Biochimica umana"
+  },
+  {
+    "plan": "2024",
+    "course": "statistica",
+    "module": "",
+    "label": "2024 · Statistica ed informatica medica"
+  },
+  {
+    "plan": "2024",
+    "course": "etica",
+    "module": "2",
+    "label": "2024 · Basi della medicina ed etica clinica · Modulo 2"
+  },
+  {
+    "plan": "2024",
+    "course": "anatomia",
+    "module": "1",
+    "label": "2024 · Anatomia umana · Modulo 1"
+  },
+  {
+    "plan": "2024",
+    "course": "fisiologia",
+    "module": "1",
+    "label": "2024 · Fisiologia umana · Modulo 1"
+  },
+  {
+    "plan": "2024",
+    "course": "mei",
+    "module": "",
+    "label": "2024 · Microbiologia ed immunologia"
+  },
+  {
+    "plan": "2024",
+    "course": "anatomia",
+    "module": "2",
+    "label": "2024 · Anatomia umana · Modulo 2"
+  },
+  {
+    "plan": "2024",
+    "course": "fisiologia",
+    "module": "2",
+    "label": "2024 · Fisiologia umana · Modulo 2"
+  },
+  {
+    "plan": "2024",
+    "course": "patologia",
+    "module": "",
+    "label": "2024 · Patologia generale"
+  },
+  {
+    "plan": "2024",
+    "course": "metodologia",
+    "module": "1",
+    "label": "2024 · Metodologia clinica medico-chirurgica · Modulo 1"
+  },
+  {
+    "plan": "2024",
+    "course": "igiene",
+    "module": "",
+    "label": "2024 · Igiene e medicina del territorio"
+  },
+  {
+    "plan": "2024",
+    "course": "farmacologia",
+    "module": "1",
+    "label": "2024 · Farmacologia e tossicologia medica · Modulo 1"
+  },
+  {
+    "plan": "2024",
+    "course": "farmacologia",
+    "module": "2",
+    "label": "2024 · Farmacologia e tossicologia medica · Modulo 2"
+  },
+  {
+    "plan": "2024",
+    "course": "quadri",
+    "module": "",
+    "label": "2024 · Anatomia patologica: quadri morfologici e tecniche di laboratorio"
+  },
+  {
+    "plan": "2024",
+    "course": "fisiopatologia",
+    "module": "",
+    "label": "2024 · Fisiopatologia generale"
+  },
+  {
+    "plan": "2024",
+    "course": "metodologia",
+    "module": "2",
+    "label": "2024 · Metodologia clinica medico-chirurgica · Modulo 2"
+  },
+  {
+    "plan": "2024",
+    "course": "infettive-micro",
+    "module": "",
+    "label": "2024 · Malattie infettive e microbiologia clinica"
+  },
+  {
+    "plan": "2024",
+    "course": "laboratorio",
+    "module": "",
+    "label": "2024 · Medicina di laboratorio"
+  },
+  {
+    "plan": "2024",
+    "course": "immuno-reuma",
+    "module": "",
+    "label": "2024 · Immunologia clinica e allergologia, malattie cutanee e veneree e reumatologia"
+  },
+  {
+    "plan": "2024",
+    "course": "endocrino",
+    "module": "",
+    "label": "2024 · Malattie del sistema endocrino e dell’apparato digerente"
+  },
+  {
+    "plan": "2024",
+    "course": "sistematica",
+    "module": "",
+    "label": "2024 · Anatomia patologica sistematica"
+  },
+  {
+    "plan": "2024",
+    "course": "uropoietico",
+    "module": "",
+    "label": "2024 · Malattie dell’apparato uropoietico"
+  },
+  {
+    "plan": "2024",
+    "course": "cardioresp",
+    "module": "",
+    "label": "2024 · Malattie dell’apparato cardiovascolare e respiratorio"
+  },
+  {
+    "plan": "2024",
+    "course": "locomotore",
+    "module": "",
+    "label": "2024 · Malattie dell’apparato locomotore, medicina fisica e riabilitativa e medicina dello sport"
+  },
+  {
+    "plan": "2024",
+    "course": "senso",
+    "module": "",
+    "label": "2024 · Patologie della testa e del collo - organi di senso"
+  },
+  {
+    "plan": "2024",
+    "course": "oncologia",
+    "module": "",
+    "label": "2024 · Malattie oncologiche ed ematologiche"
+  },
+  {
+    "plan": "2024",
+    "course": "immagini",
+    "module": "",
+    "label": "2024 · Diagnostica per immagini e radioterapia"
+  },
+  {
+    "plan": "2024",
+    "course": "neuro",
+    "module": "",
+    "label": "2024 · Scienze neurologiche e psichiatriche"
+  },
+  {
+    "plan": "2024",
+    "course": "legale",
+    "module": "",
+    "label": "2024 · Medicina legale e medicina del lavoro"
+  },
+  {
+    "plan": "2024",
+    "course": "chirurgia",
+    "module": "",
+    "label": "2024 · Chirurgia generale"
+  },
+  {
+    "plan": "2024",
+    "course": "emergenze",
+    "module": "",
+    "label": "2024 · Emergenze mediche e chirurgiche"
+  },
+  {
+    "plan": "2024",
+    "course": "clinica",
+    "module": "",
+    "label": "2024 · Medicina clinica"
+  },
+  {
+    "plan": "2024",
+    "course": "ginecologia",
+    "module": "",
+    "label": "2024 · Ginecologia ed ostetricia"
+  },
+  {
+    "plan": "2024",
+    "course": "pediatria",
+    "module": "",
+    "label": "2024 · Pediatria"
+  },
+  {
+    "plan": "2019",
+    "course": "etica1",
+    "module": "",
+    "label": "2019 · Basi della medicina ed etica clinica I"
+  },
+  {
+    "plan": "2019",
+    "course": "chimica",
+    "module": "",
+    "label": "2019 · Chimica e propedeutica biochimica"
+  },
+  {
+    "plan": "2019",
+    "course": "fisica-medica",
+    "module": "",
+    "label": "2019 · Fisica medica"
+  },
+  {
+    "plan": "2019",
+    "course": "biologia-mol",
+    "module": "",
+    "label": "2019 · Biologia molecolare e cellulare"
+  },
+  {
+    "plan": "2019",
+    "course": "biochimica",
+    "module": "",
+    "label": "2019 · Biochimica umana"
+  },
+  {
+    "plan": "2019",
+    "course": "genetica",
+    "module": "",
+    "label": "2019 · Genetica umana e medica"
+  },
+  {
+    "plan": "2019",
+    "course": "etica2",
+    "module": "",
+    "label": "2019 · Basi della medicina ed etica clinica II"
+  },
+  {
+    "plan": "2019",
+    "course": "au1",
+    "module": "",
+    "label": "2019 · Anatomia umana I"
+  },
+  {
+    "plan": "2019",
+    "course": "fu1",
+    "module": "",
+    "label": "2019 · Fisiologia umana I"
+  },
+  {
+    "plan": "2019",
+    "course": "istologia",
+    "module": "",
+    "label": "2019 · Istologia ed embriologia umana"
+  },
+  {
+    "plan": "2019",
+    "course": "statistica",
+    "module": "",
+    "label": "2019 · Statistica ed informatica medica"
+  },
+  {
+    "plan": "2019",
+    "course": "au2",
+    "module": "",
+    "label": "2019 · Anatomia umana II"
+  },
+  {
+    "plan": "2019",
+    "course": "fu2",
+    "module": "",
+    "label": "2019 · Fisiologia umana II"
+  },
+  {
+    "plan": "2019",
+    "course": "mei",
+    "module": "",
+    "label": "2019 · Microbiologia ed immunologia"
+  },
+  {
+    "plan": "2019",
+    "course": "patologia",
+    "module": "",
+    "label": "2019 · Patologia generale"
+  },
+  {
+    "plan": "2019",
+    "course": "metodo1",
+    "module": "",
+    "label": "2019 · Metodologia clinica medico-chirurgica I"
+  },
+  {
+    "plan": "2019",
+    "course": "igiene",
+    "module": "",
+    "label": "2019 · Igiene e medicina del territorio"
+  },
+  {
+    "plan": "2019",
+    "course": "fisiopatologia",
+    "module": "",
+    "label": "2019 · Fisiopatologia generale"
+  },
+  {
+    "plan": "2019",
+    "course": "metodo2",
+    "module": "",
+    "label": "2019 · Metodologia clinica medico-chirurgica II"
+  },
+  {
+    "plan": "2019",
+    "course": "quadri",
+    "module": "",
+    "label": "2019 · Anatomia patologica: quadri morfologici e tecniche di laboratorio"
+  },
+  {
+    "plan": "2019",
+    "course": "farmaco1",
+    "module": "",
+    "label": "2019 · Farmacologia e tossicologia medica I"
+  },
+  {
+    "plan": "2019",
+    "course": "farmaco2",
+    "module": "",
+    "label": "2019 · Farmacologia e tossicologia medica II"
+  },
+  {
+    "plan": "2019",
+    "course": "laboratorio",
+    "module": "",
+    "label": "2019 · Medicina di laboratorio"
+  },
+  {
+    "plan": "2019",
+    "course": "immuno-plastica",
+    "module": "",
+    "label": "2019 · Immunologia clinica e allergologia, malattie cutanee e veneree, chirurgia plastica"
+  },
+  {
+    "plan": "2019",
+    "course": "endocrino",
+    "module": "",
+    "label": "2019 · Malattie del sistema endocrino e dell’apparato digerente"
+  },
+  {
+    "plan": "2019",
+    "course": "sistematica",
+    "module": "",
+    "label": "2019 · Anatomia patologica sistematica"
+  },
+  {
+    "plan": "2019",
+    "course": "uropoietico",
+    "module": "",
+    "label": "2019 · Malattie dell’apparato uropoietico"
+  },
+  {
+    "plan": "2019",
+    "course": "cardioresp",
+    "module": "",
+    "label": "2019 · Malattie dell’apparato cardiovascolare e respiratorio"
+  },
+  {
+    "plan": "2019",
+    "course": "reuma",
+    "module": "",
+    "label": "2019 · Reumatologia e malattie degenerative e malformative dell’apparato locomotore"
+  },
+  {
+    "plan": "2019",
+    "course": "senso",
+    "module": "",
+    "label": "2019 · Patologie della testa e del collo - organi di senso"
+  },
+  {
+    "plan": "2019",
+    "course": "oncologia",
+    "module": "",
+    "label": "2019 · Malattie oncologiche ed ematologiche"
+  },
+  {
+    "plan": "2019",
+    "course": "immagini",
+    "module": "",
+    "label": "2019 · Diagnostica per immagini e radioterapia"
+  },
+  {
+    "plan": "2019",
+    "course": "infettive",
+    "module": "",
+    "label": "2019 · Malattie infettive"
+  },
+  {
+    "plan": "2019",
+    "course": "neuro",
+    "module": "",
+    "label": "2019 · Scienze neurologiche e psichiatriche"
+  },
+  {
+    "plan": "2019",
+    "course": "clinica-chirurgia",
+    "module": "",
+    "label": "2019 · Medicina clinica e chirurgia generale"
+  },
+  {
+    "plan": "2019",
+    "course": "legale",
+    "module": "",
+    "label": "2019 · Medicina legale e medicina del lavoro"
+  },
+  {
+    "plan": "2019",
+    "course": "pediatria",
+    "module": "",
+    "label": "2019 · Pediatria"
+  },
+  {
+    "plan": "2019",
+    "course": "clinica",
+    "module": "",
+    "label": "2019 · Medicina clinica"
+  },
+  {
+    "plan": "2019",
+    "course": "chirurgia",
+    "module": "",
+    "label": "2019 · Chirurgia generale"
+  },
+  {
+    "plan": "2019",
+    "course": "ginecologia",
+    "module": "",
+    "label": "2019 · Ginecologia ed ostetricia"
+  },
+  {
+    "plan": "2019",
+    "course": "emergenze",
+    "module": "",
+    "label": "2019 · Emergenze mediche e chirurgiche"
+  }
+]

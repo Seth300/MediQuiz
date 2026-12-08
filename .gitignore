@@ -42,3 +42,4 @@ app/release/baselineProfiles/0/app-release.dm
 .kotlin/
 __pycache__/
 ios/MediQuiz.xcodeproj/
+ios/MediQuiz/Info.plist

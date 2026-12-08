@@ -14,6 +14,7 @@ kotlin {
     sourceSets.jvmTest.dependencies { implementation(kotlin("test-junit")) }
     sourceSets.commonMain.dependencies {
         implementation("androidx.sqlite:sqlite-bundled:2.5.2")
+        implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     }
 }
 android {

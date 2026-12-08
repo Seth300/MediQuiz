@@ -22,7 +22,7 @@ class UpgradeTest {
                 FOREIGN KEY(questionId) REFERENCES questions(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
             db.execSQL("CREATE INDEX index_incorrect_answer_log_questionId ON incorrect_answer_log(questionId)")
             db.execSQL("CREATE TABLE quiz_statistics(examId TEXT NOT NULL PRIMARY KEY,totalQuizzesCompleted INTEGER NOT NULL,subjectStats TEXT NOT NULL)")
-            db.execSQL("""INSERT INTO questions VALUES(1,'Fixture domanda','au2','["A","B"]','A','SNC')""")
+            db.execSQL("""INSERT INTO questions VALUES(1,'Fixture domanda','au2','A","B','A','SNC')""")
             db.execSQL("INSERT INTO quiz_statistics VALUES('au2',3,'{}')")
             db.execSQL("INSERT INTO incorrect_answer_log VALUES(1,1,'B',1)")
             db.version = 7

@@ -30,6 +30,19 @@ class CatalogTest {
         assertNull(catalog.search("2019",2,"istologia").single().terms.single().program)
     }
 
+    @Test fun pairedTestsRetainSessionAndOfflineDates() {
+        val dates = catalog.examDates("2025", "istologia")
+        assertEquals(18, dates.size)
+        assertEquals(listOf("scritto", "orale"), dates.take(2).map { it.kind })
+        assertEquals(listOf("2027-01-18", "2027-01-19"), dates.take(2).map { it.date })
+        assertTrue(catalog.examDates("2019", "istologia").isEmpty())
+    }
+
+    @Test fun otherActivitiesStayDistinctFromCourses() {
+        assertEquals(listOf(3, 9), catalog.otherActivities("2025", 6, "tesi").map { it.cfu })
+        assertEquals("", catalog.otherActivities("2025", 4, "scelta").single().semester)
+    }
+
     @Test fun historicPracticePersistsItsOwnAnswerSnapshot() {
         val history = File.createTempFile("practice", ".sqlite")
         try {

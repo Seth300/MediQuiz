@@ -10,6 +10,14 @@ targets:
       - MediQuiz
       - path: ../catalog/bundle/catalog-v1.sqlite
         buildPhase: resources
+    info:
+      path: MediQuiz/Info.plist
+      properties:
+        CatalogAPI: "$(CATALOG_API)"
+        CatalogKey: "$(CATALOG_KEY)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: it.mediquiz.catalog

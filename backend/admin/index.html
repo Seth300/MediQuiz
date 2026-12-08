@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediQuiz · Pubblicazione programmi</title>
+<style>body{font:1rem system-ui;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#173c35}label{display:block;margin:.7rem 0}input,textarea,select{display:block;width:100%;box-sizing:border-box;font:inherit;padding:.45rem}button{padding:.5rem 1rem;margin:.5rem .3rem .5rem 0}output{display:block;white-space:pre-wrap}</style>
+<h1>Pubblicazione programmi</h1>
+<form id="login"><label>URL progetto Supabase<input id="base" type="url" required placeholder="https://progetto.supabase.co"></label>
+<label>Chiave pubblicabile<input id="key" required></label><label>Email amministratore<input id="email" type="email" required></label>
+<label>Password<input id="password" type="password" required></label><button>Accedi</button></form>
+<form id="editor" hidden><label>Piano, insegnamento e modulo<select id="target"></select></label>
+<label>Anno accademico<input id="year" required placeholder="2026/27"></label><label>Fonte ufficiale<input id="source" type="url" required></label>
+<label>Programma<textarea id="body" rows="12" required></textarea></label>
+<button>Pubblica</button><button type="button" id="withdraw">Ritira</button><button type="button" id="refresh">Ricarica</button>
+<button type="button" id="logout">Esci</button></form><output id="message" aria-live="polite"></output>
+<script type="module">
+const el = id => document.getElementById(id);
+let token, revision, changes = [];
+async function request(path, payload) {
+  const root = new URL(el('base').value);
+  if (root.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(root.hostname)) throw Error('Usare HTTPS');
+  const headers = {'Content-Type':'application/json', apikey:el('key').value};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const response = await fetch(new URL(path, root), {method:'POST', headers, body:JSON.stringify(payload)});
+  const data = await response.json();
+  if (!response.ok) throw Error(data.message || data.error_description || response.status);
+  return data;
+}
+function action(fn) {
+  return async event => {
+    event.preventDefault();
+    try { await fn(); } catch(error) { el('message').textContent = error.message; }
+  };
+}
+function select() {
+  const target = JSON.parse(el('target').value);
+  const current = changes.find(row => ['plan','course','module'].every(k => target[k] === row[k]));
+  el('year').value = current?.year || '';
+  el('body').value = current?.body || '';
+  el('source').value = current?.source || '';
+  el('message').textContent = 'Revisione ' + revision + (current?.retired ? ' · ritirato' : '');
+}
+async function reload() {
+  const result = await request('/rest/v1/rpc/catalog_changes', {since_revision:-1});
+  revision = result.revision;
+  changes = result.changes;
+  select();
+}
+el('login').onsubmit = action(async () => {
+  token = null;
+  const auth = await request('/auth/v1/token?grant_type=password',{email:el('email').value,password:el('password').value});
+  token = auth.access_token;
+  el('password').value = '';
+  const targets = await (await fetch('targets.json')).json();
+  el('target').replaceChildren(...targets.map(t => new Option(t.label, JSON.stringify(t))));
+  await reload();
+  el('login').hidden = true; el('editor').hidden = false;
+});
+async function publish(retired) {
+  const target = JSON.parse(el('target').value);
+  await request('/rest/v1/rpc/publish_program', {p_plan:target.plan,p_course:target.course,p_module:target.module,
+    p_body:el('body').value,p_source:el('source').value,p_academic_year:el('year').value,p_expected:revision,p_retired:retired});
+  await reload();
+}
+el('target').onchange = select;
+el('editor').onsubmit = action(() => publish(false));
+el('withdraw').onclick = action(() => publish(true));
+el('refresh').onclick = action(reload);
+el('logout').onclick = () => { token = null; location.reload(); };
+</script></html>

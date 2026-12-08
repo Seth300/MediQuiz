@@ -14,6 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import it.mediquiz.catalog.Updates
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
 import it.mediquiz.catalog.Practice
 import it.mediquiz.catalog.Catalog
 import java.io.File
@@ -30,10 +33,26 @@ class CatalogActivity : ComponentActivity() {
             check(temp.renameTo(file))
         } finally { temp.delete() }
         val catalog = Catalog(file.path)
+        val updates = Updates(File(filesDir, "published-programs.sqlite").path, catalog)
         val practice by lazy { Practice(file.path, File(filesDir, "pilot-history.sqlite").path) }
         val preferences = getSharedPreferences("catalog", MODE_PRIVATE)
         setContent {
             MaterialTheme {
+                val scope = rememberCoroutineScope()
+                var revision by remember { mutableLongStateOf(updates.revision()) }
+                var busy by remember { mutableStateOf(false) }
+                var syncMessage by remember { mutableStateOf("") }
+                val sync = {
+                    if (!busy && BuildConfig.CATALOG_API.isNotBlank()) {
+                        busy = true
+                        scope.launch {
+                            try { revision = syncPrograms(updates); syncMessage = "Programmi aggiornati · revisione $revision" }
+                            catch (e: Exception) { syncMessage = "Aggiornamento non riuscito. Ultima copia disponibile offline." }
+                            finally { busy = false }
+                        }
+                    }
+                }
+                LifecycleResumeEffect(Unit) { sync(); onPauseOrDispose { } }
                 var planId by rememberSaveable { mutableStateOf(preferences.getString("plan", null)) }
                 var year by rememberSaveable(planId) { mutableIntStateOf(0) }
                 var query by rememberSaveable(planId) { mutableStateOf("") }
@@ -74,6 +93,10 @@ class CatalogActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        if (BuildConfig.CATALOG_API.isNotBlank()) item {
+                            TextButton(enabled = !busy, onClick = { sync() }) { Text("Aggiorna programmi") }
+                            if (syncMessage.isNotEmpty()) Text(syncMessage)
+                        }
                         if (matches.isEmpty()) item { Text("Nessun esame corrisponde alla ricerca.") }
                         items(matches, key = { it.id }) { row ->
                             OutlinedButton(onClick = { courseId = row.id }, modifier = Modifier.fillMaxWidth()) {
@@ -92,12 +115,19 @@ class CatalogActivity : ComponentActivity() {
                         item { Text("${plan.title}\nAnno ${course.year} · ${course.schedule}") }
                         item { SourceButton("Piano ufficiale UniNA (online)", plan.source) }
                         items(course.terms) { term ->
-                            Text(term.program ?: "Programma offline non disponibile")
-                            term.sheet?.let { SourceButton("Scheda UniNA 2026/27 ${if (term.module.isEmpty()) "" else "· modulo ${term.module}"} (online)", it) }
+                            val published = remember(course.id, plan.id, term, revision) { updates.program(plan.id, course.id, term) }
+                            Text(published.text ?: "Programma offline non disponibile")
+                            published.source?.let { SourceButton("Fonte del programma ${if (term.module.isEmpty()) "" else "· modulo ${term.module}"} (online)", it) }
                         }
                         if (course.id == "au2") item { Button(onClick = { practicing = true }) { Text("Quiz offline · banca di test") } }
                         else item { Text("Quiz · Nessun quesito pubblicato") }
-                        items(listOf("Appelli", "Materiali", "Esperienze approvate")) { Text("$it · Nessun contenuto pubblicato") }
+                        val dates = catalog.examDates(plan.id, course.id)
+                        if (dates.isEmpty()) item { Text("Appelli · Nessun contenuto pubblicato") }
+                        else {
+                            item { SourceButton("Appelli · Fonte UniNA (online)", dates.first().source) }
+                            items(dates) { Text(it.displayText) }
+                        }
+                        items(listOf("Materiali", "Esperienze approvate")) { Text("$it · Nessun contenuto pubblicato") }
                     }
                 }
             }
