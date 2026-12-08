@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -58,21 +58,9 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    val selectedExam: StateFlow<Exam> = userPreferencesRepository.selectedExamIdFlow
-        .map { examIdString ->
-            Exam.fromId(examIdString) ?: AppConstants.DEFAULT_EXAM
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = AppConstants.DEFAULT_EXAM
-        )
-
-    fun updateSelectedExam(exam: Exam) {
-        viewModelScope.launch {
-            userPreferencesRepository.updateSelectedExamId(exam.id)
-            Log.d(TAG, "Selected exam updated to: ${exam.id} (${application.getString(exam.displayNameResId)})")
-        }
+    val selectedExam = Exam.fromScreen(savedStateHandle)
+    private val filters = userPreferencesRepository.subjectFilters(selectedExam.id).map { names ->
+        selectedExam.subjects.filter { it.name in names }.toSet()
     }
 
     private val _questionSet = MutableStateFlow<List<Question>>(emptyList())
@@ -105,43 +93,12 @@ class MainViewModel @Inject constructor(
     init {
         Log.d(TAG, "init: ViewModel instance CREATED.")
         viewModelScope.launch {
-            selectedExam.collect { currentExam ->
-                Log.d(TAG, "init (observing selectedExam): Current selected exam is ${currentExam.id}. Ensuring stats.")
-                try {
-                    ensureInitialStatsUseCase(currentExam.id)
-                    Log.d(TAG, "init: Initial statistics row ensured for exam ${currentExam.id}.")
-                } catch (e: Exception) {
-                    Log.e(TAG, "init: Error ensuring initial statistics row for exam ${currentExam.id} via UseCase", e)
-                }
-            }
+            ensureInitialStatsUseCase(selectedExam.id)
         }
-
-        viewModelScope.launch {
-            combine(
-                userPreferencesRepository.selectedSubjectFiltersFlow,
-                selectedExam
-            ) { persistedSubjectNames, currentExam ->
-                Log.d(TAG, "Persisted subject names: $persistedSubjectNames for exam: ${currentExam.id}")
-                val validPersistedSubjects = persistedSubjectNames
-                    .mapNotNull { name ->
-                        try {
-                            QuestionSubject.valueOf(name)
-                        } catch (e: IllegalArgumentException) {
-                            Log.w(TAG, "Invalid subject name '$name' in preferences.", e)
-                            null
-                        }
-                    }
-                    .filter { subject -> currentExam.subjects.contains(subject) }
-                    .toSet()
-
-                Log.d(TAG, "Validated persisted subjects for exam ${currentExam.id}: $validPersistedSubjects")
-                _appliedSubjectFilters.value = validPersistedSubjects
-            }.collect() // Oppure .launchIn(viewModelScope),considerare differenze
-        }
+        viewModelScope.launch { filters.collect { _appliedSubjectFilters.value = it } }
     }
 
     fun syncDatabase() {
-        selectedExam.value.id
         viewModelScope.launch {
             _syncError.value = null
             _syncStatusMessage.value = application.getString(R.string.home_sync_button_syncing_text)
@@ -171,7 +128,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun prepareQuiz(questionIdsString: String?, useAllSubjectsFromNav: Boolean) {
-        val currentExamId = selectedExam.value.id
+        val currentExamId = selectedExam.id
         Log.d(TAG, "prepareQuiz called for exam: $currentExamId. questionIdsString: '$questionIdsString', useAllSubjectsFromNav: $useAllSubjectsFromNav, appliedFilters: ${_appliedSubjectFilters.value.joinToString { it.name }}")
         viewModelScope.launch {
             try {
@@ -179,7 +136,7 @@ class MainViewModel @Inject constructor(
                     examId = currentExamId,
                     questionIdsString = questionIdsString,
                     useAllSubjectsFlag = useAllSubjectsFromNav,
-                    currentAppliedFilters = _appliedSubjectFilters.value
+                    currentAppliedFilters = filters.first()
                 )
 
                 _questionSet.value = quizSetupData.questions
@@ -209,24 +166,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun applySubjectFilters(selectedSubjects: Set<QuestionSubject>) {
-        if (_isReviewQuizMode.value) {
-            Log.d(TAG, "applySubjectFilters called in review quiz mode. Filters will be ignored.")
-            return
-        }
-        val currentExamId = selectedExam.value.id
-        Log.d(TAG, "applySubjectFilters called with ${selectedSubjects.size} subjects for exam: $currentExamId.")
-        _appliedSubjectFilters.value = selectedSubjects
-
-        viewModelScope.launch {
-            userPreferencesRepository.updateSelectedSubjectFilters(selectedSubjects.map { it.name }.toSet())
-            Log.d(TAG, "Persisted selected subjects: ${selectedSubjects.map { it.name }}")
-        }
-        prepareQuiz(questionIdsString = null, useAllSubjectsFromNav = false)
+    suspend fun applySubjectFilters(selectedSubjects: Set<QuestionSubject>) {
+        userPreferencesRepository.updateSelectedSubjectFilters(selectedExam.id, selectedSubjects.map { it.name }.toSet())
     }
 
     fun refreshQuestions() {
-        val currentExamId = selectedExam.value.id
+        val currentExamId = selectedExam.id
         Log.d(TAG, "refreshQuestions called for exam: $currentExamId.")
         val currentQuestionIdsString = if (_isReviewQuizMode.value) reviewQuestionIdsInternal?.joinToString(",") else null
         val useAllSubjects = !_isReviewQuizMode.value && _appliedSubjectFilters.value.isEmpty()
@@ -254,7 +199,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun submitQuiz() {
-        val currentExamId = selectedExam.value.id
+        val currentExamId = selectedExam.id
         viewModelScope.launch {
             try {
                 Log.d(TAG, "Submitting quiz for exam $currentExamId. Questions: ${_questionSet.value.size}, ReviewMode: ${_isReviewQuizMode.value}")
@@ -274,7 +219,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun retakeQuiz() {
-        Log.d(TAG, "retakeQuiz called for exam: ${selectedExam.value.id}.")
+        Log.d(TAG, "retakeQuiz called for exam: ${selectedExam.id}.")
         _quizSubmitted.value = false
         refreshQuestions()
     }

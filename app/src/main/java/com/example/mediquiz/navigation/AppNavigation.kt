@@ -12,17 +12,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue // Ensure this import is present if using 'by' delegate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.example.mediquiz.HomeScreenMenu
 import com.example.mediquiz.R
 import com.example.mediquiz.Routes
 import com.example.mediquiz.ui.main.MainViewModel
@@ -51,20 +51,16 @@ fun MediQuizNavHost(
     navController: NavHostController,
     mainViewModel: MainViewModel,
     reviewViewModel: ReviewViewModel,
+    destination: String,
+    close: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val owner = checkNotNull(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current)
     NavHost(
         navController = navController,
-        startDestination = Routes.HomeScreenRoute,
+        startDestination = if (destination == Routes.AllSubjects) Routes.QuizScreenRoute else destination,
         modifier = modifier
     ) {
-        composable(Routes.HomeScreenRoute) {
-            HomeScreenMenu(
-                navController = navController,
-                mainViewModel = mainViewModel,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
         composable(
             route = Routes.QuizScreenRoute +
                     "?useAllSubjects={useAllSubjects}" +
@@ -72,7 +68,7 @@ fun MediQuizNavHost(
             arguments = listOf(
                 navArgument("useAllSubjects") {
                     type = NavType.BoolType
-                    defaultValue = false
+                    defaultValue = destination == Routes.AllSubjects
                 },
                 navArgument(Routes.QuizScreenQuestionIdsArg) {
                     type = NavType.StringType
@@ -96,15 +92,7 @@ fun MediQuizNavHost(
             MakeQuizScreen(
                 viewModel = mainViewModel,
                 modifier = Modifier.fillMaxSize(),
-                onNavigateHome = {
-                    navController.navigate(Routes.HomeScreenRoute) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = false
-                        }
-                        launchSingleTop = true
-                        restoreState = false
-                    }
-                }
+                onNavigateHome = close
             )
         }
         composable(
@@ -114,26 +102,29 @@ fun MediQuizNavHost(
             popEnterTransition = { enterAnimation() },
             popExitTransition = { exitAnimation() },
         ) {
-            val subjectFilterViewModel: SubjectFilterViewModel = hiltViewModel()
+            val subjectFilterViewModel: SubjectFilterViewModel = hiltViewModel(owner)
+            val scope = rememberCoroutineScope()
 
-            val currentSelectedExam = mainViewModel.selectedExam.collectAsState().value
+            val currentSelectedExam = mainViewModel.selectedExam
             val currentSelectedCount = mainViewModel.selectedCount.collectAsState().value
             val initialFilters by mainViewModel.appliedSubjectFilters.collectAsState()
 
             SubjectFilterScreen(
                 subjectFilterViewModel = subjectFilterViewModel,
                 selectedExam = currentSelectedExam,
-                onExamSelected = { newExam ->
-                    mainViewModel.updateSelectedExam(newExam)
-                },
+                onSync = mainViewModel::syncDatabase,
+                syncing = mainViewModel.isSyncing.collectAsState().value,
+                syncMessage = mainViewModel.syncStatusMessage.collectAsState().value,
                 currentSelectedCount = currentSelectedCount,
                 onCountChanged = { newCount ->
                     mainViewModel.updateSelectedCount(newCount)
                 },
                 initialSelectedFilters = initialFilters,
                 onApplyFilters = { filters ->
-                    mainViewModel.applySubjectFilters(filters)
-                    navController.popBackStack()
+                    scope.launch {
+                        mainViewModel.applySubjectFilters(filters)
+                        close()
+                    }
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -145,7 +136,7 @@ fun MediQuizNavHost(
             popExitTransition = { exitAnimation() }
         )
         {
-            StatisticsScreen(modifier = Modifier.fillMaxSize())
+            StatisticsScreen(modifier = Modifier.fillMaxSize(), viewModel = hiltViewModel(owner))
         }
         composable(Routes.ReviewListScreenRoute,
             enterTransition = { enterAnimation() },

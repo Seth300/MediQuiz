@@ -3,10 +3,8 @@ package com.example.mediquiz.ui.review
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mediquiz.AppConstants
 import com.example.mediquiz.data.repository.QuestionRepository
 import com.example.mediquiz.data.repository.StatisticsRepository
-import com.example.mediquiz.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,7 +13,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -29,27 +26,19 @@ import javax.inject.Inject
 class ReviewViewModel @Inject constructor(
     private val statisticsRepository: StatisticsRepository,
     private val questionRepository: QuestionRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    state: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
 
     private val _isLoadingSummaries = MutableStateFlow(false)
     val isLoadingSummaries: StateFlow<Boolean> = _isLoadingSummaries.asStateFlow()
 
-    val currentExamId: StateFlow<String> = userPreferencesRepository.selectedExamIdFlow
-        .map { it ?: AppConstants.DEFAULT_EXAM_ID }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = AppConstants.DEFAULT_EXAM_ID
-        )
+    private val examId = com.example.mediquiz.data.model.Exam.fromScreen(state).id
 
     // Trigger per il refresh della lista di domande sbagliate
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
     val incorrectlyAnsweredQuestions: StateFlow<List<ReviewableQuestion>> =
-        combine(currentExamId, refreshTrigger) { examId, _ ->
-            examId
-        }.flatMapLatest { examId ->
+        refreshTrigger.flatMapLatest {
             _isLoadingSummaries.value = true
             Log.d("ReviewViewModel", "Starting to load summaries for exam: $examId")
             flow {

@@ -16,6 +16,21 @@ class CatalogTest {
         }
     }
 
+    @Test fun groupedCatalogKeepsEveryExamAndItsTerms() {
+        for (plan in catalog.plans) {
+            val groups = catalog.sections(plan.id, 0, "")
+            val ids = groups.flatMap { it.courses }.map { it.id }
+            assertEquals(catalog.search(plan.id, 0, "").size, ids.size)
+            assertEquals(ids.size, ids.distinct().size)
+            assertEquals(groups.map { it.year }.sorted(), groups.map { it.year })
+        }
+        val historical = catalog.sections("2019", 0, "")
+        assertEquals(12, historical.size)
+        assertEquals(41, historical.sumOf { it.courses.size })
+        assertEquals("Anno 2 · Semestre 2", catalog.sections("2019", 2, "mi1").single().title)
+        assertEquals("Semestri 1 e 2", catalog.sections("2025", 2, "Anatomia umana 2").single().semesters)
+    }
+
     @Test fun annualCoursesAndAliases() {
         assertEquals(listOf("1","2"), catalog.search("2025", 2, "Anatomia umana 2").single().terms.map { it.module })
         assertEquals("au2", catalog.search("2019", 2, "anatomia umana 2").single().id)

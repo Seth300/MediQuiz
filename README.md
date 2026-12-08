@@ -15,11 +15,17 @@ La tabella conta le schede di insegnamento. Nel piano storico comprende le prove
 
 ### Prova su Android e iOS
 
-1. **Android.** Con JDK 17 e Android SDK 36, eseguire `bash gradlew :app:installDebug` su un dispositivo collegato. L’ID di installazione è `com.example.mediquiz`. Per l’aggiornamento in sede occorre la stessa firma della versione precedente. L’area quiz Android preesistente è accessibile dal catalogo.
+1. **Android.** Con JDK 17 e Android SDK 36, eseguire `bash gradlew :app:installDebug` su un dispositivo collegato. L’ID di installazione è `com.example.mediquiz`. Per l’aggiornamento in sede occorre la stessa firma della versione precedente. Gli strumenti dei quiz Android installati si aprono dalla scheda del rispettivo esame.
 2. **iOS.** Su macOS con Xcode, JDK 17 e XcodeGen, entrare in `ios`, eseguire `xcodegen generate`, aprire `MediQuiz.xcodeproj` e avviare lo scheme MediQuiz su iOS 16 o successivo. Per un iPhone fisico selezionare il team di firma. La build Xcode compila anche il framework Kotlin. Per una prova da installazione pulita completare prima la build, poi installare l’app e attivare la modalità aereo prima della prima apertura.
 3. **Istologia.** Scegliere «Immatricolati dal 2025/26», filtrare il primo anno e cercare «Istologia». Aprire la scheda e leggere i dieci punti del programma. Per il primo appello invernale il pacchetto riporta scritto il 18 e orale il 19 gennaio 2027. Per Biochimica umana e biologia molecolare le prime due date sono l’11 e il 12 gennaio.
-4. **Anatomia.** Cambiare piano scegliendo «dal 2019/20 al 2023/24». Cercare «Anatomia umana 2», aprire «Quiz offline · banca di test», scegliere un argomento e completare fino a cinque domande. Riaprire l’app per consultare le risposte corrette e gli errori. Lo storico salva revisione, opzione scelta e soluzione mostrata.
+4. **Anatomia.** Cambiare piano scegliendo «dal 2019/20 al 2023/24». Cercare «Anatomia umana 2», aprire «Quiz dell’esame» e poi «Quiz offline · banca di test», scegliere un argomento e completare fino a cinque domande. Riaprire l’app per consultare le risposte corrette e gli errori. Lo storico salva revisione, opzione scelta e soluzione mostrata.
 5. **Sezione vuota.** Nel piano 2025/26 cercare «Fisica». La scheda è consultabile anche senza programma, appelli o quiz pubblicati.
+
+### Elenco esami e area quiz
+
+Per il piano dal 2019/20 al 2023/24 l’elenco presenta 41 insegnamenti in dodici sezioni, una per anno e semestre. La ricerca per nome o alias («mi1» per Microbiologia) e il filtro per anno mantengono le intestazioni. Nei piani successivi gli insegnamenti annuali compaiono una volta con entrambi i semestri.
+
+Da ogni scheda aprire **Quiz dell’esame**. Qui compaiono la disponibilità della banca pubblicata e lo storico del piano e insegnamento selezionati. Si può consultare lo storico anche dopo il ritiro di tutti i quesiti. Il quiz di test di Anatomia II conserva la sua etichetta e lo storico precedente. Su Android, per Anatomia II, Microbiologia e Fisiologia II del piano storico, «Banca sul dispositivo» dà accesso alle domande installate, ai filtri, agli errori e alle statistiche Room dello stesso esame. Le altre schede mostrano lo stato vuoto finché non vengono pubblicati quesiti.
 
 ### Provenienza e riscontri aperti
 

@@ -29,7 +29,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mediquiz.R
 import com.example.mediquiz.data.model.Exam
 import com.example.mediquiz.data.model.QuestionSubject
-import com.example.mediquiz.ui.components.ExamSelectorDropdown
 import com.example.mediquiz.ui.components.QuestionCountSelector
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +37,9 @@ fun SubjectFilterScreen(
     modifier: Modifier = Modifier,
     subjectFilterViewModel: SubjectFilterViewModel = viewModel(),
     selectedExam: Exam,
-    onExamSelected: (Exam) -> Unit,
+    onSync: () -> Unit,
+    syncing: Boolean,
+    syncMessage: String?,
     currentSelectedCount: Int,
     onCountChanged: (Int) -> Unit,
     initialSelectedFilters: Set<QuestionSubject>,
@@ -54,12 +55,6 @@ fun SubjectFilterScreen(
         }
     }
 
-    // Osserva l'esame scelto da MainViewmodel
-    LaunchedEffect(selectedExam) {
-        // Serve per sicurezza, non dovrebbe essere chiamato
-        //TODO: Al momento abbiamo molti viewmodel che osservano le stesse variabili, operazioni ridondanti da eliminare
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(stringResource(id = R.string.subject_filter_screen_title)) })
@@ -72,13 +67,11 @@ fun SubjectFilterScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ExamSelectorDropdown(
-                selectedExam = selectedExam,
-                onExamSelected = { newExam ->
-                    onExamSelected(newExam)
-                },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-            )
+            Text(stringResource(selectedExam.displayNameResId), style = MaterialTheme.typography.titleMedium)
+            androidx.compose.material3.TextButton(onClick = onSync, enabled = !syncing) {
+                Text(stringResource(R.string.home_sync_button_text))
+            }
+            syncMessage?.let { Text(it) }
 
             QuestionCountSelector(
                 currentCount = currentSelectedCount,

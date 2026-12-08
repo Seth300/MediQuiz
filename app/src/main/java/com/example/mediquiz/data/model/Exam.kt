@@ -60,6 +60,8 @@ enum class Exam(
     );
 
     companion object {
+        fun fromScreen(state: androidx.lifecycle.SavedStateHandle): Exam = requireNotNull(fromId(state["exam"]))
+
         /**
          * Identifica un esame tramite il suo [id].
          * Se non ci sono corrispondenze, restituisce null.

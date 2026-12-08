@@ -2,20 +2,13 @@ package com.example.mediquiz.ui.subjectfilter
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.example.mediquiz.AppConstants
 import com.example.mediquiz.data.model.Exam
 import com.example.mediquiz.data.model.QuestionSubject
-import com.example.mediquiz.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 
@@ -29,41 +22,14 @@ data class SubjectFilterUiState(
 
 @HiltViewModel
 class SubjectFilterViewModel @Inject constructor(
-    private val userPreferencesRepository: UserPreferencesRepository
+    state: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SubjectFilterUiState(isLoading = false))
+    private val exam = Exam.fromScreen(state)
+    private val _uiState = MutableStateFlow(SubjectFilterUiState(currentExam = exam, allSubjects = exam.subjects))
     val uiState: StateFlow<SubjectFilterUiState> = _uiState.asStateFlow()
 
     private val TAG = "SubjectFilterViewModel"
-
-    val selectedExamFlow: StateFlow<Exam> = userPreferencesRepository.selectedExamIdFlow
-        .map { examIdString ->
-            Exam.fromId(examIdString) ?: AppConstants.DEFAULT_EXAM
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = AppConstants.DEFAULT_EXAM
-        )
-
-
-    init {
-        viewModelScope.launch {
-            selectedExamFlow.collect { exam ->
-                Log.d(TAG, "Current exam selected: ${exam.id}, subjects: ${exam.subjects.joinToString { it.name }}")
-                _uiState.update {
-                    it.copy(
-                        currentExam = exam,
-                        allSubjects = exam.subjects,
-                        selectedSubjects = emptySet(),
-                        isLoading = false,
-                        error = null
-                    )
-                }
-            }
-        }
-    }
 
     fun toggleSubjectSelection(subject: QuestionSubject) {
         _uiState.update { currentState ->

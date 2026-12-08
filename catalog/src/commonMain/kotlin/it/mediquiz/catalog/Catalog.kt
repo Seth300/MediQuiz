@@ -26,6 +26,10 @@ data class Course(val id: String, val title: String, val year: Int, val terms: L
     }
 }
 
+data class CourseSection(val year: Int, val semesters: String, val courses: List<Course>) {
+    val title: String get() = "Anno $year · $semesters"
+}
+
 internal fun <T> SQLiteConnection.rows(sql: String, read: (SQLiteStatement) -> T): List<T> {
     val statement = prepare(sql)
     try {
@@ -84,6 +88,17 @@ class Catalog(path: String) {
         activities[plan].orEmpty().filter {
             (year == 0 || it.year == year) && it.title.contains(query.trim(), ignoreCase = true)
         }
+
+    fun sections(plan: String, year: Int, query: String): List<CourseSection> =
+        search(plan, year, query).groupBy { course ->
+            course.year to course.terms.map { it.semester }.distinct().sorted()
+        }.entries.sortedWith(compareBy({ it.key.first }, { it.key.second.first() }, { it.key.second.size }))
+            .map { (key, courses) ->
+                val semesters = key.second
+                val label = if (semesters.size == 1) "Semestre ${semesters.single()}"
+                    else "Semestri ${semesters.joinToString(" e ")}"
+                CourseSection(key.first, label, courses)
+            }
 
     fun search(plan: String, year: Int, query: String): List<Course> {
         val text = query.trim().lowercase()

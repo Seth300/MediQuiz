@@ -30,19 +30,6 @@ class UserPreferencesRepository @Inject constructor(
         val SELECTED_SUBJECT_FILTERS = stringSetPreferencesKey("selected_subject_filters") // Added
     }
 
-    val selectedExamIdFlow: Flow<String?> = context.dataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                Log.e("UserPreferencesRepo", "Error reading exam ID.", exception)
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
-        }
-        .map { preferences ->
-            preferences[PreferencesKeys.SELECTED_EXAM_ID]?.let { if (it == "mi1") "mei" else it }
-        }
-
     val selectedCountFlow: Flow<Int?> = context.dataStore.data
         .catch { exception ->
             if (exception is IOException) {
@@ -56,7 +43,7 @@ class UserPreferencesRepository @Inject constructor(
             preferences[PreferencesKeys.SELECTED_COUNT]
         }
 
-    val selectedSubjectFiltersFlow: Flow<Set<String>> = context.dataStore.data
+    fun subjectFilters(examId: String): Flow<Set<String>> = context.dataStore.data
         .catch { exception ->
             if (exception is IOException) {
                 Log.e("UserPreferencesRepo", "Error reading subject filters.", exception)
@@ -66,14 +53,12 @@ class UserPreferencesRepository @Inject constructor(
             }
         }
         .map { preferences ->
-            preferences[PreferencesKeys.SELECTED_SUBJECT_FILTERS] ?: emptySet()
+            val previous = preferences[PreferencesKeys.SELECTED_EXAM_ID] ?: "au2"
+            preferences[stringSetPreferencesKey("subjects_$examId")]
+                ?: preferences[PreferencesKeys.SELECTED_SUBJECT_FILTERS].orEmpty().takeIf {
+                    com.example.mediquiz.data.model.Exam.fromId(previous)?.id == examId
+                }.orEmpty()
         }
-
-    suspend fun updateSelectedExamId(examId: String) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.SELECTED_EXAM_ID] = examId
-        }
-    }
 
     suspend fun updateSelectedCount(count: Int) {
         context.dataStore.edit { preferences ->
@@ -81,19 +66,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun updateSelectedSubjectFilters(subjectNames: Set<String>) {
-        context.dataStore.edit { preferences ->
-            if (subjectNames.isEmpty()) {
-                preferences.remove(PreferencesKeys.SELECTED_SUBJECT_FILTERS)
-            } else {
-                preferences[PreferencesKeys.SELECTED_SUBJECT_FILTERS] = subjectNames
-            }
-        }
-    }
-
-    suspend fun clearSelectedExamId() {
-        context.dataStore.edit { preferences ->
-            preferences.remove(PreferencesKeys.SELECTED_EXAM_ID)
-        }
+    suspend fun updateSelectedSubjectFilters(examId: String, subjectNames: Set<String>) {
+        context.dataStore.edit { it[stringSetPreferencesKey("subjects_$examId")] = subjectNames }
     }
 }

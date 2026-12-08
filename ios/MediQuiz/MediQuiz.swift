@@ -34,7 +34,7 @@ struct CatalogScreen: View {
     var body: some View {
         NavigationStack {
             if let plan = catalog.plans.first(where: { $0.id == planID }) {
-                let courses = catalog.search(plan: plan.id, year: Int32(year), query: query)
+                let groups = catalog.sections(plan: plan.id, year: Int32(year), query: query)
                 List {
                     Section {
                         Button("\(plan.title) · Cambia piano") {
@@ -51,16 +51,17 @@ struct CatalogScreen: View {
                         Button("Aggiorna programmi e appelli") { Task { await feed.synchronize() } }.disabled(feed.busy)
                         if !feed.status.isEmpty { Text(feed.status) }
                     }
-                    ForEach(courses, id: \.id) { course in
-                        NavigationLink {
-                            CourseScreen(feed: feed, plan: plan, course: course, materials: feed.local.materials(plan: plan.id, course: course.id))
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(course.title)
-                                Text("Anno \(course.year)").font(.caption)
+                    ForEach(groups, id: \.title) { group in
+                        Section(group.title) {
+                            ForEach(group.courses, id: \.id) { course in
+                                NavigationLink {
+                                    CourseScreen(feed: feed, plan: plan, course: course, materials: feed.local.materials(plan: plan.id, course: course.id))
+                                } label: {
+                                    Text(course.title).font(.body.weight(.medium)).padding(.vertical, 4)
+                                }
+                                .accessibilityIdentifier("course-" + course.id)
                             }
                         }
-                        .accessibilityIdentifier("course-" + course.id)
                     }
                     let activities = catalog.otherActivities(plan: plan.id, year: Int32(year), query: query)
                     if !activities.isEmpty {
@@ -68,7 +69,7 @@ struct CatalogScreen: View {
                             ForEach(activities.indices, id: \.self) { Text(activities[$0].displayText) }
                         }
                     }
-                    if courses.isEmpty { Text("Nessun esame corrisponde alla ricerca.") }
+                    if groups.isEmpty { Text("Nessun esame corrisponde alla ricerca.") }
                 }
                 .searchable(text: $query, prompt: "Cerca un esame")
                 .navigationTitle("Catalogo degli esami")
@@ -102,6 +103,14 @@ struct CourseScreen: View {
                     Link("Piano ufficiale UniNA (online)", destination: url)
                 }
             }
+            Section {
+                NavigationLink {
+                    CourseQuizArea(feed: feed, plan: plan, course: course)
+                } label: {
+                    Label("Quiz dell’esame", systemImage: "book.fill").font(.headline)
+                }
+                .accessibilityIdentifier("exam-quiz")
+            }
             ForEach(course.terms, id: \.semester) { term in
                 Section(term.module.isEmpty ? "Programma" : "Modulo \(term.module)") {
                     let published = feed.local.program(plan: plan.id, course: course.id, term: term)
@@ -111,13 +120,6 @@ struct CourseScreen: View {
                     }
                 }
             }
-            if course.id == "au2" {
-                NavigationLink("Quiz offline · banca di test") { PracticeScreen() }.accessibilityIdentifier("pilot-quiz")
-            }
-            let bank = feed.local.quizBank(plan: plan.id, course: course.id)
-            if !bank.isEmpty {
-                NavigationLink("Quiz pubblicati · \(bank.count)") { PracticeScreen(bank: bank, history: "history-\(plan.id)-\(course.id).sqlite") }
-            } else if course.id != "au2" { Text("Quiz · Nessun quesito pubblicato") }
             Section("Appelli") {
                 if dates.isEmpty { Text("Nessun contenuto pubblicato") }
                 if let source = dates.first?.source, let url = URL(string: source) { Link("Fonte UniNA (online)", destination: url) }
@@ -145,6 +147,36 @@ struct CourseScreen: View {
             }
         }
         .navigationTitle(course.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct CourseQuizArea: View {
+    @ObservedObject var feed: ProgramFeed
+    let plan: StudyPlan
+    let course: Course
+
+    var body: some View {
+        let bank = feed.local.quizBank(plan: plan.id, course: course.id)
+        List {
+            Section {
+                Text(course.title).font(.title2.bold())
+                Text("Anno \(course.year) · \(course.schedule)").foregroundStyle(.secondary)
+            }
+            Section("Banca pubblicata") {
+                Text(bank.isEmpty ? "Nessun quesito pubblicato per questo esame." : "Quesiti disponibili: \(bank.count)")
+                NavigationLink(bank.isEmpty ? "Consulta lo storico" : "Esercitati") {
+                    PracticeScreen(bank: bank, history: "history-\(plan.id)-\(course.id).sqlite")
+                }
+            }
+            if plan.id == "2019" && course.id == "au2" {
+                Section {
+                    NavigationLink("Quiz offline · banca di test") { PracticeScreen() }
+                        .accessibilityIdentifier("pilot-quiz")
+                }
+            }
+        }
+        .navigationTitle("Quiz dell’esame")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -192,11 +224,13 @@ struct PracticeScreen: View {
                     ForEach(practice.subjects, id: \.self) { Text($0).tag($0) }
                 }
                 }
-                Button("Avvia quiz") {
-                    questions = bank.map { practice.drawPublished(bank: $0) } ?? practice.draw(subject: subject)
-                    index = 0
-                    score = 0
-                    answered = false
+                if bank?.isEmpty != true {
+                    Button("Avvia quiz") {
+                        questions = bank.map { practice.drawPublished(bank: $0) } ?? practice.draw(subject: subject)
+                        index = 0
+                        score = 0
+                        answered = false
+                    }
                 }
                 Button("Ripassa gli errori") { review.toggle() }
                 if review {
