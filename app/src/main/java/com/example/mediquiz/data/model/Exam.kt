@@ -65,7 +65,8 @@ enum class Exam(
          * Se non ci sono corrispondenze, restituisce null.
          */
         fun fromId(id: String?): Exam? {
-            return entries.find { it.id == id }
+            val canonical = if (id == "mi1") "mei" else id
+            return entries.find { it.id == canonical }
         }
     }
 }

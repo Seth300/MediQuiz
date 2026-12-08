@@ -51,6 +51,12 @@ struct CatalogScreen: View {
                             }
                         }
                     }
+                    let activities = catalog.otherActivities(plan: plan.id, year: Int32(year), query: query)
+                    if !activities.isEmpty {
+                        Section("Altre attività del piano") {
+                            ForEach(activities.indices, id: \.self) { Text(activities[$0].displayText) }
+                        }
+                    }
                     if courses.isEmpty { Text("Nessun esame corrisponde alla ricerca.") }
                 }
                 .searchable(text: $query, prompt: "Cerca un esame")

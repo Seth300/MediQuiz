@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.mediquiz.data.local.AppDatabase
 import com.example.mediquiz.data.local.MIGRATION_5_6
+import com.example.mediquiz.data.local.MIGRATION_7_8
 import com.example.mediquiz.data.local.MIGRATION_6_7
 import com.example.mediquiz.data.local.dao.IncorrectAnswerLogDao
 import com.example.mediquiz.data.local.dao.QuestionDao
@@ -85,8 +86,7 @@ object AppModule {
             "quiz_database"
         )
             .addCallback(callback)
-            .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
-            .fallbackToDestructiveMigration()
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .build()
     }
 

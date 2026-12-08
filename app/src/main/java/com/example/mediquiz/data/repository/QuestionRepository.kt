@@ -54,50 +54,17 @@ class QuestionRepository(
         }
     }
 
-    suspend fun refreshQuestionsFromRemoteSource() {
-        withContext(Dispatchers.IO) { // Utilizza IO dispatcher per le operazioni di rete
-            try {
-                Log.d(TAG, "refreshQuestionsFromRemoteSource: Fetching remote questions...")
-                val remoteQuestionsDto = questionApiService.getRemoteQuestions()
-                Log.d(TAG, "refreshQuestionsFromRemoteSource: Fetched ${remoteQuestionsDto.size} questions from remote.")
-
-                val questionsToInsert = remoteQuestionsDto.map { dto ->
-                    Question(
-                        id = dto.id, // Todo:la primary key è gestita dal server, non dal client, possibile errore di sincronizzazione
-                        examId = dto.examId,
-                        questionText = dto.questionText,
-                        listOfAnswers = dto.questionAnswers,
-                        correctAnswer = dto.correctAnswer,
-                        subject = try {
-                            QuestionSubject.valueOf(dto.subject.uppercase())
-                        } catch (e: IllegalArgumentException) {
-                            Log.w(TAG, "Unknown subject from server: ${dto.subject}, defaulting to Not Assigned")
-                            QuestionSubject.NOT_ASSIGNED
-                        }
-                    )
-                }
-
-                Log.d(TAG, "refreshQuestionsFromRemoteSource: Clearing all local questions.")
-                questionDao.clearAllQuestions()
-                Log.d(TAG, "refreshQuestionsFromRemoteSource: Inserting ${questionsToInsert.size} new questions.")
-                questionDao.insertAll(questionsToInsert)
-                Log.d(TAG, "refreshQuestionsFromRemoteSource: Sync complete.")
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Error refreshing questions from remote source", e)
-                // Todo: mostra testo di errore tramite l'UI
-            }
+    suspend fun refreshQuestionsFromRemoteSource() = withContext(Dispatchers.IO) {
+        val questions = questionApiService.getRemoteQuestions().map { dto ->
+            val exam = requireNotNull(com.example.mediquiz.data.model.Exam.fromId(dto.examId))
+            require(dto.questionText.isNotBlank() && dto.questionAnswers.size >= 2)
+            require(dto.questionAnswers.count { it == dto.correctAnswer } == 1)
+            val subject = QuestionSubject.valueOf(dto.subject.uppercase())
+            require(subject in exam.subjects)
+            Question(id = dto.id, examId = exam.id, questionText = dto.questionText,
+                listOfAnswers = dto.questionAnswers, correctAnswer = dto.correctAnswer, subject = subject)
         }
-    }
-
-    suspend fun insertQuestions(questions: List<Question>) {
-        Log.d(TAG, "insertQuestions called with ${questions.size} questions.")
-        questionDao.insertAll(questions)
-    }
-
-    suspend fun clearAllQuestions() {
-        Log.d(TAG, "clearAllQuestions called. This will clear the entire questions table.")
-        questionDao.clearAllQuestions() // Presente per debug
+        questionDao.publish(questions)
     }
 
     fun getQuestionById(id: Int): Flow<Question?> {

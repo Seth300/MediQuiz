@@ -5,6 +5,10 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 
+data class PlanActivity(val year: Int, val semester: String, val title: String, val cfu: Int) {
+    val displayText: String get() = listOfNotNull("Anno $year", semester.takeIf { it.isNotEmpty() }?.let { "semestre $it" }, "$title ($cfu CFU)").joinToString(" · ")
+}
+
 data class StudyPlan(val id: String, val title: String, val source: String)
 data class Term(val semester: Int, val module: String, val sheet: String?, val program: String?)
 data class Course(val id: String, val title: String, val year: Int, val terms: List<Term>) {
@@ -22,6 +26,7 @@ internal fun <T> SQLiteConnection.rows(sql: String, read: (SQLiteStatement) -> T
 
 class Catalog(path: String) {
     val plans: List<StudyPlan>
+    private val activities: Map<String, List<PlanActivity>>
     private val byPlan: Map<String, List<Course>>
     private val aliases: Map<String, String>
 
@@ -31,6 +36,9 @@ class Catalog(path: String) {
             plans = db.rows("SELECT id,title,source FROM plans ORDER BY id DESC") {
                 StudyPlan(it.getText(0), it.getText(1), it.getText(2))
             }
+            activities = db.rows("SELECT plan,year,semester,title,cfu FROM activities ORDER BY year,semester,title") {
+                it.getText(0) to PlanActivity(it.getInt(1), it.getText(2), it.getText(3), it.getInt(4))
+            }.groupBy({ it.first }, { it.second })
             aliases = db.rows("SELECT alias,course FROM aliases") { it.getText(0) to it.getText(1) }.toMap()
             val parts = db.rows("""
                 SELECT p.plan,c.id,c.title,p.year,p.semester,p.module,s.source,g.academic_year,g.acquired,g.body
@@ -50,6 +58,11 @@ class Catalog(path: String) {
             }
         } finally { db.close() }
     }
+
+    fun otherActivities(plan: String, year: Int, query: String): List<PlanActivity> =
+        activities[plan].orEmpty().filter {
+            (year == 0 || it.year == year) && it.title.contains(query.trim(), ignoreCase = true)
+        }
 
     fun search(plan: String, year: Int, query: String): List<Course> {
         val text = query.trim().lowercase()

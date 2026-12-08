@@ -29,7 +29,15 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-@Database(entities = [Question::class, QuizStatistics::class, IncorrectAnswerLog::class], version = 7, exportSchema = false)
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE questions ADD COLUMN sourceId INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE questions ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("UPDATE questions SET sourceId = id")
+    }
+}
+
+@Database(entities = [Question::class, QuizStatistics::class, IncorrectAnswerLog::class], version = 8, exportSchema = false)
 @TypeConverters(Converters::class, QuizStatisticsConverters::class)
 abstract class AppDatabase : RoomDatabase() {
 

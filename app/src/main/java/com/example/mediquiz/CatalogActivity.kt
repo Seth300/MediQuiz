@@ -80,6 +80,9 @@ class CatalogActivity : ComponentActivity() {
                                 Text("Anno ${row.year} · ${row.title}")
                             }
                         }
+                        val activities = catalog.otherActivities(plan.id, year, query)
+                        if (activities.isNotEmpty()) item { Text("Altre attività del piano", style = MaterialTheme.typography.titleMedium) }
+                        items(activities) { Text(it.displayText) }
                         item { TextButton(onClick = { startActivity(Intent(this@CatalogActivity, MainActivity::class.java)) }) {
                             Text("Apri l’area quiz e statistiche Android")
                         } }

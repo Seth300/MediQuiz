@@ -26,6 +26,8 @@ def build(path):
             CREATE TABLE sheets(plan TEXT, course TEXT, module TEXT, source TEXT NOT NULL,
                 PRIMARY KEY(plan,course,module),
                 FOREIGN KEY(plan,course,module) REFERENCES placements(plan,course,module));
+            CREATE TABLE activities(plan TEXT REFERENCES plans, year INT, semester TEXT, title TEXT, cfu INTEGER,
+                PRIMARY KEY(plan,year,semester,title));
             CREATE TABLE programs(plan TEXT, course TEXT, module TEXT, academic_year TEXT, acquired TEXT, body TEXT,
                 PRIMARY KEY(plan,course,module), FOREIGN KEY(plan,course,module) REFERENCES sheets(plan,course,module));
             CREATE TABLE quiz(id INTEGER PRIMARY KEY, revision INTEGER, course TEXT REFERENCES courses,
@@ -33,7 +35,7 @@ def build(path):
             CREATE TABLE options(question INTEGER REFERENCES quiz, id INTEGER, label TEXT, PRIMARY KEY(question,id));
             CREATE TABLE aliases(alias TEXT PRIMARY KEY, course TEXT REFERENCES courses);
         """)
-        for table in ("plans", "courses", "placements", "sheets", "programs", "aliases"):
+        for table in ("plans", "courses", "placements", "sheets", "programs", "activities", "aliases"):
             rows = read(table)
             params = ",".join("?" for _ in rows[0])
             db.executemany(f"INSERT INTO {table} VALUES ({params})", rows)
