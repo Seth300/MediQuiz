@@ -25,6 +25,9 @@ interface QuestionDao {
     @Query("SELECT * FROM questions WHERE active=1 AND subject IN (:subjects) ORDER BY RANDOM() LIMIT :count")
     suspend fun getRandomQuestionsFilteredBySubject(count: Int, subjects: Set<String>): List<Question>
 
+    @Query("SELECT * FROM questions WHERE examId=:examId ORDER BY id")
+    suspend fun versionsForExam(examId: String): List<Question>
+
     @Query("SELECT * FROM questions ORDER BY id")
     suspend fun storedVersions(): List<Question>
 

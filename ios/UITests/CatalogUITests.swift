@@ -22,7 +22,9 @@ final class CatalogUITests: XCTestCase {
         search("Anatomia umana 2", in: app)
         app.buttons["course-au2"].tap()
         app.buttons["exam-quiz"].tap()
-        app.buttons["pilot-quiz"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Argomenti")).firstMatch.tap()
+        app.buttons["Tutti gli argomenti"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Avvia quiz"].tap()
         for _ in 0..<5 {
             let option = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'answer-'")).firstMatch
@@ -33,6 +35,8 @@ final class CatalogUITests: XCTestCase {
             next.tap()
         }
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Punteggio:'")).firstMatch.exists)
+        app.buttons["Statistiche"].tap()
+        XCTAssertTrue(app.staticTexts["Quiz completati registrati: 1"].exists)
     }
 
     private func search(_ text: String, in app: XCUIApplication) {

@@ -10,7 +10,7 @@ data class PracticeItem(val id: String, val revision: Long, val subject: String,
                         val correct: String, val options: List<AnswerOption>)
 
 class Practice(seed: String, private val history: String, fixtureCourse: String?) {
-    private val items: List<PracticeItem>
+    internal val items: List<PracticeItem>
     val subjects: List<String> get() = items.map { it.subject }.distinct().sorted()
 
     init {
@@ -28,6 +28,9 @@ class Practice(seed: String, private val history: String, fixtureCourse: String?
                     db.execSQL("""INSERT INTO attempts SELECT attempt,question,revision,subject,prompt,
                         selected,selected_label,correct,correct_label FROM old_attempts""")
                     db.execSQL("DROP TABLE old_attempts")
+                }
+                if ("finished" !in db.rows("PRAGMA table_info(attempts)") { it.getText(1) }) {
+                    db.execSQL("ALTER TABLE attempts ADD COLUMN finished INTEGER NOT NULL DEFAULT 0")
                 }
                 db.execSQL("COMMIT")
             } catch (failure: Throwable) {
@@ -69,10 +72,12 @@ class Practice(seed: String, private val history: String, fixtureCourse: String?
 
     fun drawPublished(bank: List<PracticeItem>): List<PracticeItem> = bank.shuffled().take(5)
 
-    fun answer(item: PracticeItem, selected: String): Boolean {
+    fun answer(item: PracticeItem, selected: String): Boolean = record(item, selected, false)
+
+    internal fun record(item: PracticeItem, selected: String, finished: Boolean): Boolean {
         val label = item.options.first { it.id == selected }.label
         personal { db ->
-            db.prepare("INSERT INTO attempts(question,revision,subject,prompt,selected,selected_label,correct,correct_label) VALUES(?,?,?,?,?,?,?,?)").use {
+            db.prepare("INSERT INTO attempts(question,revision,subject,prompt,selected,selected_label,correct,correct_label,finished) VALUES(?,?,?,?,?,?,?,?,?)").use {
                 it.bindText(1, item.id)
                 it.bindLong(2, item.revision)
                 it.bindText(3, item.subject)
@@ -81,10 +86,29 @@ class Practice(seed: String, private val history: String, fixtureCourse: String?
                 it.bindText(6, label)
                 it.bindText(7, item.correct)
                 it.bindText(8, item.options.first { option -> option.id == item.correct }.label)
+                it.bindInt(9, if (finished) 1 else 0)
                 it.step()
             }
         }
         return selected == item.correct
+    }
+
+    internal fun topicTotals(): List<TopicTotal> = personal { db ->
+        db.rows("SELECT subject,COUNT(*),SUM(correct=selected) FROM attempts GROUP BY subject") {
+            TopicTotal(it.getText(0), it.getInt(1), it.getInt(2))
+        }
+    }
+
+    internal fun completed(): Int = personal { db ->
+        db.rows("SELECT COUNT(*) FROM attempts WHERE finished=1") { it.getInt(0) }.single()
+    }
+
+    internal fun errors(originalBank: String): List<StudyError> = personal { db ->
+        db.rows("SELECT prompt,selected_label,correct_label,question FROM attempts WHERE selected<>correct ORDER BY attempt DESC") {
+            val id = it.getText(3)
+            val key = if (id.substringBefore('/') in setOf("fixture","installed","published") && '/' in id) id else "$originalBank/$id"
+            StudyError(it.getText(0), it.getText(1), it.getText(2), key)
+        }
     }
 
     fun summary(): String = personal { db ->

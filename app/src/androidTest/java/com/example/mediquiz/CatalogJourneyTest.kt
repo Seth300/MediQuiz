@@ -34,22 +34,26 @@ class CatalogJourneyTest {
         searchAndOpen("mi1", "Microbiologia ed immunologia", "Anno 2 · Semestre 2")
         app.onNodeWithText("Quiz dell’esame").performClick()
         val tools = app.onNode(hasScrollAction())
-        tools.performScrollToNode(hasText("Statistiche dell’esame"))
-        app.onNodeWithText("Statistiche dell’esame").performClick()
-        val back = "Torna ai quiz · Microbiologia e Immunologia"
-        app.waitUntil(10000) { app.onAllNodesWithText(back).fetchSemanticsNodes().isNotEmpty() }
-        app.onNodeWithText("Statistiche").assertExists()
-        app.onNodeWithText(back).performClick()
-        tools.performScrollToNode(hasText("Quiz su tutti gli argomenti"))
-        app.onNodeWithText("Quiz su tutti gli argomenti").performClick()
-        app.waitUntil(10000) { app.onAllNodesWithText(back).fetchSemanticsNodes().isNotEmpty() }
-        app.onNodeWithText(back).performClick()
+        tools.performScrollToNode(hasText("Statistiche"))
+        app.onNodeWithText("Statistiche").performClick()
+        app.onNodeWithText("Risposte corrette:", substring = true).assertExists()
+        app.onNodeWithText("Torna ai quiz").performClick()
+        tools.performScrollToNode(hasText("Ripassa gli errori"))
+        app.onNodeWithText("Ripassa gli errori").performClick()
+        app.onNodeWithText("Nessun errore registrato").assertExists()
+        app.onNodeWithText("Torna ai quiz").performClick()
         tools.performScrollToNode(hasText("Torna alla scheda"))
         app.onNodeWithText("Torna alla scheda").performClick()
         app.onNodeWithText("Torna al catalogo").performClick()
         searchAndOpen("Anatomia umana 2", "Anatomia umana II", "Anno 2 · Semestre 2")
         app.onNodeWithText("Quiz dell’esame").performClick()
-        app.onNodeWithText("Quiz offline · banca di test").performClick()
+        tools.performScrollToNode(hasText("Argomenti · Tutti"))
+        app.onNodeWithText("Argomenti · Tutti").performClick()
+        tools.performScrollToNode(hasText("SNC"))
+        app.onNodeWithText("SNC").performClick()
+        tools.performScrollToNode(hasText("Torna ai quiz"))
+        app.onNodeWithText("Torna ai quiz").performClick()
+        tools.performScrollToNode(hasText("Avvia quiz"))
         app.onNodeWithText("Avvia quiz").performClick()
         val list = app.onNode(hasScrollAction())
         repeat(5) {
@@ -60,5 +64,8 @@ class CatalogJourneyTest {
         }
         list.performScrollToNode(hasText("Punteggio:", substring = true))
         app.onNodeWithText("Punteggio:", substring = true).assertExists()
+        list.performScrollToNode(hasText("Statistiche"))
+        app.onNodeWithText("Statistiche").performClick()
+        app.onNode(hasText("Risposte corrette:", substring = true) and hasText("su 5", substring = true)).assertExists()
     }
 }

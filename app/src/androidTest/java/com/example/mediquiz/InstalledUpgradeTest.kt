@@ -23,6 +23,12 @@ class InstalledUpgradeTest {
             db.query("SELECT questionText FROM questions JOIN incorrect_answer_log ON questions.id=questionId WHERE userAnswer='fixture B'").use {
                 assertTrue(it.moveToFirst()); assertEquals("Fixture aggiornamento",it.getString(0))
             }
+            kotlinx.coroutines.runBlocking {
+                val snapshot = room.installedQuiz("au2")
+                assertEquals(7, snapshot.completed)
+                assertTrue(snapshot.errors.any { it.prompt == "Fixture aggiornamento" && it.given == "fixture B" })
+                assertTrue(room.installedQuiz("mei").errors.isEmpty())
+            }
         } finally { room.close() }
     }
 }

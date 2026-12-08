@@ -155,91 +155,139 @@ struct CourseQuizArea: View {
     @ObservedObject var feed: ProgramFeed
     let plan: StudyPlan
     let course: Course
-
-    var body: some View {
-        let bank = feed.local.quizBank(plan: plan.id, course: course.id)
-        List {
-            Section {
-                Text(course.title).font(.title2.bold())
-                Text("Anno \(course.year) · \(course.schedule)").foregroundStyle(.secondary)
-            }
-            Section("Banca pubblicata") {
-                Text(bank.isEmpty ? "Nessun quesito pubblicato per questo esame." : "Quesiti disponibili: \(bank.count)")
-                NavigationLink(bank.isEmpty ? "Consulta lo storico" : "Esercitati") {
-                    PracticeScreen(plan: plan, course: course, bank: bank)
-                }
-            }
-            if course.fixtureCount > 0 {
-                Section {
-                    NavigationLink("Quiz offline · banca di test") { PracticeScreen(plan: plan, course: course, bank: nil) }
-                        .accessibilityIdentifier("pilot-quiz")
-                }
-            }
-        }
-        .navigationTitle("Quiz dell’esame")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct PracticeScreen: View {
-    private let bank: [PracticeItem]?
-    private let practice: Practice
-    init(plan: StudyPlan, course: Course, bank: [PracticeItem]?) {
-        let history = course.historyFile(plan: plan.id, fixture: bank == nil)
-        self.bank = bank
-        practice = Practice(
-        seed: Bundle.main.path(forResource: "catalog-v1", ofType: "sqlite")!,
-        history: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(history).path, fixtureCourse: bank == nil ? course.id : nil)
-    }
-    @State private var subject = ""
+    @State private var training: ExamTraining?
+    @State private var selected = Set<String>()
+    @State private var onlyErrors = false
+    @State private var count = 5
     @State private var questions: [PracticeItem] = []
     @State private var index = 0
     @State private var score = 0
     @State private var answered = false
-    @State private var review = false
+    private var settingsKey: String { "quiz-\(plan.id)-\(course.id)" }
 
     var body: some View {
-        List {
-            if bank == nil { Text("Quesiti storici della repository. Soluzioni prive di revisione scientifica.") }
-            if index < questions.count {
-                let question = questions[index]
-                Text("Domanda \(index + 1) di \(questions.count)")
-                Text(question.prompt)
-                ForEach(question.options, id: \.id) { option in
-                    Button(option.label) {
-                        guard !answered else { return }
-                        if practice.answer(item: question, selected: option.id) { score += 1 }
-                        answered = true
-                    }.disabled(answered).accessibilityIdentifier("answer-" + option.id)
+        Group {
+            if let training {
+                if index < questions.count {
+                    questionView(training, questions[index]).id(index)
+                } else {
+                    menu(training)
                 }
-                if answered {
-                    Text("Soluzione registrata: " + (question.options.first { $0.id == question.correct }?.label ?? ""))
-                    Button("Continua") { index += 1; answered = false }
-                }
-            } else {
+            } else { ProgressView() }
+        }
+        .navigationTitle("Quiz dell’esame")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard training == nil else { return }
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].path
+            training = ExamTraining(seed: Bundle.main.path(forResource: "catalog-v1", ofType: "sqlite")!,
+                                    folder: folder, plan: plan.id, course: course)
+            selected = Set(UserDefaults.standard.stringArray(forKey: settingsKey + "-topics") ?? [])
+            count = UserDefaults.standard.object(forKey: settingsKey + "-count") as? Int ?? 5
+        }
+    }
+
+    private func menu(_ training: ExamTraining) -> some View {
+        let bank = training.bank(published: feed.local.quizBank(plan: plan.id, course: course.id), installed: nil)
+        let available = onlyErrors ? training.reviewBank(bank: bank, errors: training.errors(installed: nil)) : bank
+        let topics = Set(available.map { training.topic(item: $0) }).sorted()
+        let filter = selected.intersection(topics)
+        return List {
+            Section {
+                Text(course.title).font(.title2.bold())
                 if !questions.isEmpty { Text("Punteggio: \(score) su \(questions.count)") }
-                Text(practice.summary())
-                if bank == nil { Picker("Argomento", selection: $subject) {
-                    Text("Tutti gli argomenti").tag("")
-                    ForEach(practice.subjects, id: \.self) { Text($0).tag($0) }
-                }
-                }
-                if bank?.isEmpty != true {
-                    Button("Avvia quiz") {
-                        questions = bank.map { practice.drawPublished(bank: $0) } ?? practice.draw(subject: subject)
-                        index = 0
-                        score = 0
-                        answered = false
-                    }
-                }
-                Button("Ripassa gli errori") { review.toggle() }
-                if review {
-                    let errors = practice.mistakes()
-                    if errors.isEmpty { Text("Nessun errore registrato") }
-                    ForEach(errors.indices, id: \.self) { Text(errors[$0]) }
-                }
             }
-        }.navigationTitle(bank == nil ? "Banca di test" : "Quiz pubblicati")
+            Section {
+                if bank.isEmpty { Text("Nessun quesito pubblicato per questo esame.") }
+                else {
+                    Toggle("Solo domande sbagliate", isOn: $onlyErrors)
+                    if available.isEmpty { Text("Nessuna domanda sbagliata disponibile per il quiz.") }
+                    NavigationLink {
+                        List {
+                            Button("Tutti gli argomenti") { saveTopics([]) }
+                            ForEach(topics, id: \.self) { topic in
+                                Button {
+                                    var next = selected.intersection(topics)
+                                    if next.contains(topic) { next.remove(topic) } else { next.insert(topic) }
+                                    saveTopics(next)
+                                } label: {
+                                    HStack {
+                                        Text(topic)
+                                        Spacer()
+                                        if selected.contains(topic) { Image(systemName: "checkmark") }
+                                    }
+                                }.accessibilityValue(selected.contains(topic) ? "Selezionato" : "")
+                            }
+                        }.navigationTitle("Argomenti")
+                    } label: {
+                        LabeledContent("Argomenti", value: filter.isEmpty ? "Tutti" : filter.sorted().joined(separator: ", "))
+                    }
+                    Picker("Domande per quiz", selection: $count) {
+                        ForEach([5,10,15,20,30], id: \.self) { Text(String($0)).tag($0) }
+                    }.onChange(of: count) { UserDefaults.standard.set($0, forKey: settingsKey + "-count") }
+                }
+                Button("Avvia quiz") {
+                    let drawn = training.draw(bank: available, selected: Array(filter), count: Int32(count))
+                    index = 0; score = 0; answered = false; questions = drawn
+                }.disabled(available.isEmpty)
+            }
+            Section {
+                NavigationLink("Statistiche") { TrainingStats(stats: training.stats(installed: nil)) }
+                NavigationLink("Ripassa gli errori") { TrainingErrors(errors: training.errors(installed: nil)) }
+            }
+        }
+    }
+
+    private func saveTopics(_ topics: Set<String>) {
+        selected = topics
+        UserDefaults.standard.set(topics.sorted(), forKey: settingsKey + "-topics")
+    }
+
+    private func questionView(_ training: ExamTraining, _ q: PracticeItem) -> some View {
+        List {
+            Section {
+                Text("Domanda \(index + 1) di \(questions.count)")
+                Text(training.source(item: q)).font(.caption)
+                Text(q.prompt)
+            }
+            ForEach(q.options, id: \.id) { option in
+                Button(option.label) {
+                    guard !answered else { return }
+                    if training.answer(item: q, selected: option.id, last: index + 1 == questions.count) { score += 1 }
+                    answered = true
+                }.disabled(answered).accessibilityIdentifier("answer-" + option.id)
+            }
+            if answered {
+                Text("Soluzione registrata: " + (q.options.first { $0.id == q.correct }?.label ?? ""))
+                Button("Continua") { index += 1; answered = false }
+            }
+            Button("Torna ai quiz") { questions = []; index = 0; answered = false }
+        }
+    }
+}
+
+private struct TrainingStats: View {
+    let stats: ExamStats
+    var body: some View {
+        List {
+            Text("Quiz completati registrati: \(stats.completed)")
+            Text("Risposte corrette: \(stats.correct) su \(stats.answered)")
+            ForEach(stats.topics, id: \.topic) { row in Text("\(row.topic) · \(row.correct) su \(row.answered)") }
+        }.navigationTitle("Statistiche")
+    }
+}
+
+private struct TrainingErrors: View {
+    let errors: [StudyError]
+    var body: some View {
+        List {
+            if errors.isEmpty { Text("Nessun errore registrato") }
+            ForEach(errors.indices, id: \.self) { i in
+                DisclosureGroup {
+                    Text("Risposta data: " + errors[i].given)
+                    Text("Soluzione registrata: " + errors[i].solution)
+                } label: { Text(errors[i].prompt) }
+            }
+        }.navigationTitle("Ripassa gli errori")
     }
 }

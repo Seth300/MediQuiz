@@ -28,7 +28,12 @@ import it.mediquiz.catalog.Practice
 import it.mediquiz.catalog.Catalog
 import java.io.File
 
+@dagger.hilt.android.AndroidEntryPoint
 class CatalogActivity : ComponentActivity() {
+    @javax.inject.Inject lateinit var room: com.example.mediquiz.data.local.AppDatabase
+    @javax.inject.Inject lateinit var questionRepository: com.example.mediquiz.data.repository.QuestionRepository
+    @javax.inject.Inject lateinit var quizPreferences: com.example.mediquiz.data.repository.UserPreferencesRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val name = "catalog-v1.sqlite"
@@ -79,22 +84,14 @@ class CatalogActivity : ComponentActivity() {
                         ContributionForm(plan.id,course,formKind,formProof) { formKind = "" }
                         return@Surface
                     }
-                    if (practicing == "area" && course != null && plan != null) {
-                        BackHandler { practicing = "" }
-                        CourseQuizArea(plan, course, updates.quizBank(plan.id, course.id).size,
-                            onBack = { practicing = "" }, onBank = { practicing = it },
-                            onInstalled = { route -> startActivity(MainActivity.forExam(this, course.id, route)) })
-                        return@Surface
-                    }
                     if (practicing.isNotEmpty() && course != null && plan != null) {
-                        BackHandler { practicing = "area" }
-                        val publicBank = if (practicing == "published") updates.quizBank(plan.id, course.id) else null
-                        val store = remember(plan.id, course.id, practicing) {
-                            val fixture = publicBank == null
-                            Practice(file.path, File(filesDir, course.historyFile(plan.id, fixture)).path,
-                                course.id.takeIf { fixture })
+                        val training = remember(plan.id, course.id) {
+                            it.mediquiz.catalog.ExamTraining(file.path, filesDir.path, plan.id, course)
                         }
-                        PracticeScreen(course.title, store, publicBank) { practicing = "area" }
+                        val published = remember(plan.id, course.id, revision) { updates.quizBank(plan.id, course.id) }
+                        CourseQuizArea(plan, course, training, published, room, quizPreferences,
+                            refresh = questionRepository::refreshQuestionsFromRemoteSource,
+                            onBack = { practicing = "" })
                         return@Surface
                     }
                     BackHandler(course != null) { courseId = null }
@@ -208,58 +205,5 @@ class CatalogActivity : ComponentActivity() {
             try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
                 android.widget.Toast.makeText(this, "Browser non disponibile", android.widget.Toast.LENGTH_SHORT).show()
             }
-    }
-}
-
-@Composable
-private fun PracticeScreen(courseTitle: String, practice: Practice, bank: List<it.mediquiz.catalog.PracticeItem>?, back: () -> Unit) {
-    var subject by remember { mutableStateOf("") }
-    var questions by remember { mutableStateOf(emptyList<it.mediquiz.catalog.PracticeItem>()) }
-    var index by remember { mutableIntStateOf(0) }
-    var score by remember { mutableIntStateOf(0) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    var review by remember { mutableStateOf(false) }
-    val question = questions.getOrNull(index)
-    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { TextButton(onClick = back) { Text("Torna ai quiz") } }
-        item { Text(if (bank == null) "$courseTitle · Banca di test" else "$courseTitle · Quiz pubblicati", style = MaterialTheme.typography.headlineSmall) }
-        if (bank == null) item { Text("Quesiti storici della repository. Soluzioni prive di revisione scientifica.") }
-        if (question != null) {
-            item { Text("Domanda ${index + 1} di ${questions.size}\n${question.prompt}") }
-            items(question.options) { option ->
-                OutlinedButton(modifier = Modifier.testTag("answer-" + option.id), enabled = selected == null, onClick = {
-                    if (selected == null) {
-                        if (practice.answer(question, option.id)) score++
-                        selected = option.id
-                    }
-                }) { Text(option.label) }
-            }
-            if (selected != null) item {
-                Text("Soluzione registrata: ${question.options.first { it.id == question.correct }.label}")
-                Button(onClick = { index++; selected = null }) { Text("Continua") }
-            }
-        } else {
-            if (questions.isNotEmpty()) item { Text("Punteggio: $score su ${questions.size}") }
-            item { Text(practice.summary()) }
-            if (bank == null) item {
-                var open by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { open = true }) { Text(subject.ifEmpty { "Tutti gli argomenti" }) }
-                    DropdownMenu(open, { open = false }) {
-                        for (topic in listOf("") + practice.subjects) DropdownMenuItem(
-                            text = { Text(topic.ifEmpty { "Tutti gli argomenti" }) },
-                            onClick = { subject = topic; open = false })
-                    }
-                }
-            }
-            if (bank == null || bank.isNotEmpty()) item { Button(onClick = { questions = if (bank == null) practice.draw(subject) else practice.drawPublished(bank); index = 0; score = 0; selected = null }) { Text("Avvia quiz") } }
-            item { TextButton(onClick = { review = !review }) { Text("Ripassa gli errori") } }
-            if (review) {
-                val errors = practice.mistakes()
-                if (errors.isEmpty()) item { Text("Nessun errore registrato") }
-                items(errors) { Text(it) }
-            }
-        }
     }
 }
