@@ -11,6 +11,7 @@ data class Material(val id: String, val title: String, val version: String, val 
 }
 
 data class ExamDate(val proof: String, val restriction: String, val session: String, val number: Int, val kind: String, val date: String, val source: String) {
+    val sittingID: String get() = proof.substringBeforeLast('/')
     val displayText: String get() = listOf("$session · $number° appello · $kind · $date", restriction).filter { it.isNotBlank() }.joinToString("\n")
 }
 

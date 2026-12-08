@@ -1,23 +1,37 @@
 <!doctype html>
 <html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediQuiz · Pubblicazione programmi</title>
-<style>body{font:1rem system-ui;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#173c35}label{display:block;margin:.7rem 0}input,textarea,select{display:block;width:100%;box-sizing:border-box;font:inherit;padding:.45rem}button{padding:.5rem 1rem;margin:.5rem .3rem .5rem 0}output{display:block;white-space:pre-wrap}</style>
-<h1>Pubblicazione programmi</h1>
+<style>*{box-sizing:border-box}
+:root{color-scheme:light;--green:#005949;--ink:#172e35;--line:#cbd6cf}
+body{margin:0 auto;max-width:62rem;background:#f4f7f2;color:var(--ink);font:1rem/1.5 system-ui,sans-serif;padding:clamp(1rem,4vw,3rem)}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.15}h1{font-size:clamp(2rem,5vw,3rem);margin:.3em 0}h3{margin-top:2rem}
+form,section,nav{min-width:0}body>form,body>section,#contextBar{background:white;border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,3vw,2rem);margin:1rem 0}
+label{display:block;font-weight:600;margin:.8rem 0}input,select,textarea{width:100%;font:inherit;border:1px solid #758a80;border-radius:.5rem;padding:.65rem;min-height:44px;background:white;color:var(--ink)}textarea{resize:vertical}
+input[type=checkbox]{width:1.3rem;min-height:1.3rem;accent-color:var(--green);vertical-align:middle}
+button{font:inherit;min-height:44px;cursor:pointer;padding:.6rem 1rem;margin:.25rem;border-radius:.6rem;border:1px solid var(--green);color:var(--green);background:white}
+button[type=submit],button[aria-pressed=true],#send,#approve,#promote{background:var(--green);color:white}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #996000;outline-offset:3px}output{display:block;white-space:pre-wrap}output:not(:empty){padding:1rem;background:#fff0c8;border-radius:.6rem}
+[hidden]{display:none!important}
+</style>
+<header><strong>MediQuiz</strong><h1>Redazione</h1></header>
 <form id="login"><label>URL progetto Supabase<input id="base" type="url" required placeholder="https://progetto.supabase.co"></label>
 <label>Chiave pubblicabile<input id="key" required></label><label>Email amministratore<input id="email" type="email" required></label>
 <label>Password<input id="password" type="password" required></label><button>Accedi</button></form>
-<form id="editor" hidden><label>Piano, insegnamento e modulo<select id="target"></select></label>
+<div id="contextBar" hidden>
+<nav aria-label="Attività redazionali"><button data-panel="editor" aria-pressed="true">Programmi</button><button data-panel="calendar" aria-pressed="false">Appelli</button><button data-panel="materialPanel" aria-pressed="false">Materiali</button><button data-panel="moderation" aria-pressed="false">Moderazione</button></nav><label>Piano, insegnamento e modulo<select id="target"></select></label><label>Prova da correggere o verificare<select id="proof"></select></label><button id="refresh">Ricarica</button><button id="logout">Esci</button></div>
+<form id="editor" hidden><h2>Programma</h2>
 <label>Anno accademico<input id="year" required placeholder="2026/27"></label><label>Fonte ufficiale<input id="source" type="url" required></label>
 <label>Programma<textarea id="body" rows="12" required></textarea></label>
 <label>Frequenza acquisizione PDF (ore)<input id="pdfhours" type="number" min="1" max="8760" value="24"></label>
 <button type="button" id="fetchpdf">Configura fonte e richiedi PDF</button>
 <button type="button" id="usepreview">Usa anteprima acquisita</button><p id="pdfnote"></p>
-<button>Pubblica</button><button type="button" id="withdraw">Ritira</button><button type="button" id="refresh">Ricarica</button>
-<button type="button" id="logout">Esci</button></form><section id="calendar" hidden><h2>Appelli</h2>
+<button>Pubblica</button><button type="button" id="withdraw">Ritira</button>
+</form><section id="calendar" hidden><h2>Appelli</h2>
 <form id="settings"><label>Indice UniNA<input id="index" type="url" required></label>
 <label>Anno di validità<input id="validity" required></label><label>Frequenza in ore<input id="hours" type="number" min="1" max="8760" required></label>
 <button>Salva e richiedi acquisizione</button></form>
-<label>Prova da correggere o verificare<select id="proof"></select></label>
+
 <form id="dateform" hidden><label>Data<input id="day" type="date" required></label>
 <label>Ammissibilità<input id="restriction"></label><button>Pubblica correzione</button>
 <button type="button" id="retiredate">Ritira prova</button></form><ul id="issues"></ul></section><section id="materialPanel" hidden><h2>Materiali dell’insegnamento selezionato</h2>
@@ -31,7 +45,7 @@
 <section id="moderation" hidden><h2>Contributi degli studenti</h2>
 <label>Chiusura della raccolta (ora locale)<input id="until" type="datetime-local"></label>
 <button id="openwindow">Apri raccolta sulla prova selezionata</button><button id="closewindow">Chiudi raccolta</button>
-<label>Contributo<select id="submission"></select></label><p id="fragmentinfo"></p>
+<h3>Revisione del contributo</h3><label>Contributo<select id="submission"></select></label><p id="fragmentinfo"></p>
 <label>Testo rivisto<textarea id="edited" rows="4"></textarea></label>
 <button id="approve">Approva</button><button id="reject">Rifiuta</button><button id="retirestory">Ritira</button>
 <h3>Ricostruzione di una prova</h3><label>Frammenti approvati della prova (selezione multipla)<select id="fragments" multiple size="4"></select></label>
@@ -43,11 +57,25 @@
 <label>Domanda<textarea id="question"></textarea></label>
 <label>Opzioni, una per riga nella forma ID | testo<textarea id="answers" rows="4"></textarea></label>
 <label>ID della soluzione<input id="correct"></label><label><input id="verified" type="checkbox">Ho verificato formulazione, opzioni e soluzione</label>
-<button id="promote">Pubblica quesito</button><button id="retirequiz">Ritira quesito</button></section>
+<button id="promote" disabled>Pubblica quesito</button><button id="retirequiz">Ritira quesito</button></section>
 <output id="message" aria-live="polite"></output>
 <script type="module">
 const el = id => document.getElementById(id);
 let token, revision, changes = [], proofs = [], materials = [], previews = [], submissions = [], records = [];
+let activePanel = 'editor';
+function showPanel(id) {
+  activePanel = id;
+  for (const button of document.querySelectorAll('[data-panel]')) {
+    const active = button.dataset.panel === id;
+    button.setAttribute('aria-pressed', String(active));
+    el(button.dataset.panel).hidden = !active;
+  }
+  el('proof').parentElement.hidden = !['calendar','moderation'].includes(id);
+  el('target').parentElement.hidden = !['editor','materialPanel'].includes(id);
+}
+for (const button of document.querySelectorAll('[data-panel]')) {
+  button.onclick = () => showPanel(button.dataset.panel);
+}
 async function request(path, payload) {
   const root = new URL(el('base').value);
   if (root.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(root.hostname)) throw Error('Usare HTTPS');
@@ -94,17 +122,22 @@ async function reload() {
     if (issue.candidate.proof) byID.set(issue.identity,issue.candidate);
   }
   proofs = Array.from(byID.values());
+  const previousProof = el('proof').selectedOptions[0]?.dataset.proof;
   el('proof').replaceChildren(...proofs.map((row,i) => new Option(row.proof,String(i))));
+  for (const [i, opt] of Array.from(el('proof').options).entries()) {
+    opt.dataset.proof = proofs[i].proof;
+    if (previousProof === proofs[i].proof) opt.selected = true;
+  }
   el('issues').replaceChildren(...dashboard.review.map(issue => {
     const li = document.createElement('li'); li.textContent = issue.identity + ' · ' + issue.reason; return li;
   }));
   dateSelected();
-  el('calendar').hidden = false; el('materialPanel').hidden=false;
+
   const queue = await request('/rest/v1/rpc/moderation_queue',{});
   submissions = queue.submissions; records = queue.records;
   el('submission').replaceChildren(...submissions.map(c=>new Option(c.kind+' · '+c.course+' · '+c.status+' · '+c.body.slice(0,40),c.receipt)));
   el('origin').replaceChildren(...records.filter(r=>r.kind!=='quiz').map(r=>new Option(r.kind+' · '+r.body.slice(0,60),r.id)));
-  submissionSelected(); dateSelected(); originSelected(); el('moderation').hidden=false;
+  submissionSelected(); dateSelected(); originSelected(); showPanel(activePanel);
 }
 el('login').onsubmit = action(async () => {
   token = null;
@@ -114,7 +147,7 @@ el('login').onsubmit = action(async () => {
   const targets = await (await fetch('targets.json')).json();
   el('target').replaceChildren(...targets.map(t => new Option(t.label, JSON.stringify(t))));
   await reload();
-  el('login').hidden = true; el('editor').hidden = false;
+  el('login').hidden = true; el('contextBar').hidden = false;
 });
 async function publish(retired) {
   const target = JSON.parse(el('target').value);
@@ -165,8 +198,18 @@ function submissionSelected(){
 function originSelected(){
   const record=records.find(r=>r.kind==='quiz' && r.source_record===el('origin').value && r.source_item===el('itemno').value);
   el('question').value=record?.body || '';el('answers').value=(record?.options || []).map(o=>o.id+' | '+o.label).join('\n');
-  el('correct').value=record?.solution || '';el('verified').checked=false;
+  el('correct').value=record?.solution || '';el('verified').checked=false; updatePromotion();
 }
+function updatePromotion() {
+  const options = el('answers').value.trim().split('\n').map(line => line.split('|')[0].trim());
+  el('promote').disabled = !(el('origin').value && el('verified').checked && el('question').value.trim() &&
+    options.length >= 2 && options.includes(el('correct').value.trim()));
+}
+for (const field of ['answers','correct','question']) el(field).oninput = () => {
+  el('verified').checked = false;
+  updatePromotion();
+};
+el('verified').onchange = updatePromotion;
 el('submission').onchange=submissionSelected;el('origin').onchange=originSelected;el('itemno').onchange=originSelected;
 for(const [id,status] of [['approve','approvato'],['reject','rifiutato'],['retirestory','ritirato']]) el(id).onclick=action(async()=>{
   await request('/rest/v1/rpc/moderate',{p_receipt:el('submission').value,p_body:el('edited').value,p_status:status});await reload();

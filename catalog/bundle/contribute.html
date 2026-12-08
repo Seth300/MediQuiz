@@ -1,13 +1,25 @@
 <!doctype html>
 <html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contributo</title>
-<style>body{font:1rem system-ui;max-width:40rem;margin:auto;padding:1rem;color:#153a34}label{display:block;margin:.8rem 0}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:.5rem}button{font:inherit;padding:.6rem 1rem;margin:.5rem 0}output{display:block}</style>
-<h1 id="title"></h1><p id="context"></p>
+<style>*{box-sizing:border-box}
+:root{color-scheme:light;--green:#005949;--ink:#172e35;--line:#cbd6cf}
+body{margin:0 auto;max-width:62rem;background:#f4f7f2;color:var(--ink);font:1rem/1.5 system-ui,sans-serif;padding:clamp(1rem,4vw,3rem)}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.15}h1{font-size:clamp(2rem,5vw,3rem);margin:.3em 0}h3{margin-top:2rem}
+form,section,nav{min-width:0}body>form,body>section,#contextBar{background:white;border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,3vw,2rem);margin:1rem 0}
+label{display:block;font-weight:600;margin:.8rem 0}input,select,textarea{width:100%;font:inherit;border:1px solid #758a80;border-radius:.5rem;padding:.65rem;min-height:44px;background:white;color:var(--ink)}textarea{resize:vertical}
+input[type=checkbox]{width:1.3rem;min-height:1.3rem;accent-color:var(--green);vertical-align:middle}
+button{font:inherit;min-height:44px;cursor:pointer;padding:.6rem 1rem;margin:.25rem;border-radius:.6rem;border:1px solid var(--green);color:var(--green);background:white}
+button[type=submit],button[aria-pressed=true],#send,#approve,#promote{background:var(--green);color:white}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #996000;outline-offset:3px}output{display:block;white-space:pre-wrap}output:not(:empty){padding:1rem;background:#fff0c8;border-radius:.6rem}
+[hidden]{display:none!important}
+</style>
+<strong>MediQuiz</strong><h1 id="title"></h1><p id="context"></p>
 <form id="form"><label>Testo<textarea id="body" rows="6" required maxlength="20000"></textarea></label>
 <section id="written" hidden><label>Opzioni ricordate, una per riga<textarea id="options" rows="3"></textarea></label>
 <label>Risposta presunta<input id="presumed"></label></section>
 <p>La bozza è salvata su questo dispositivo. L’invio richiede un account studente.</p>
-<label>Email<input id="email" type="email" autocomplete="username" required></label>
+<h2>Invio in revisione</h2><label>Email<input id="email" type="email" autocomplete="username" required></label>
 <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
 <button id="send">Invia in revisione</button></form><output id="message" aria-live="polite"></output>
 <script>

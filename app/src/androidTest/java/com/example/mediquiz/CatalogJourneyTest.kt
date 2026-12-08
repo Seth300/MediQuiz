@@ -23,7 +23,11 @@ class CatalogJourneyTest {
     @Test fun offlineCatalogProgramAndPilot() {
         app.onNodeWithText("Immatricolati dal 2025/26").performClick()
         searchAndOpen("Istologia", "Istologia ed embriologia umana", "Anno 1 · Semestre 2")
+        val detail = app.onNode(hasScrollAction() and !hasSetTextAction())
+        detail.performScrollToNode(hasText("Programma"))
+        app.onNodeWithText("Programma").performClick()
         app.onNodeWithText("10) Gastrulazione", substring = true).assertExists()
+        detail.performScrollToNode(hasText("Quiz dell’esame"))
         app.onNodeWithText("Quiz dell’esame").performClick()
         app.onNodeWithText("Nessun quesito pubblicato per questo esame.").assertExists()
         app.onNodeWithText("Quiz offline · banca di test").assertDoesNotExist()
@@ -32,6 +36,7 @@ class CatalogJourneyTest {
         app.onNodeWithText("Cambia piano", substring = true).performClick()
         app.onNodeWithText("Immatricolati dal 2019/20 al 2023/24").performClick()
         searchAndOpen("mi1", "Microbiologia ed immunologia", "Anno 2 · Semestre 2")
+        detail.performScrollToNode(hasText("Quiz dell’esame"))
         app.onNodeWithText("Quiz dell’esame").performClick()
         val tools = app.onNode(hasScrollAction())
         tools.performScrollToNode(hasText("Statistiche"))
@@ -46,6 +51,7 @@ class CatalogJourneyTest {
         app.onNodeWithText("Torna alla scheda").performClick()
         app.onNodeWithText("Torna al catalogo").performClick()
         searchAndOpen("Anatomia umana 2", "Anatomia umana II", "Anno 2 · Semestre 2")
+        detail.performScrollToNode(hasText("Quiz dell’esame"))
         app.onNodeWithText("Quiz dell’esame").performClick()
         tools.performScrollToNode(hasText("Argomenti · Tutti"))
         app.onNodeWithText("Argomenti · Tutti").performClick()
@@ -59,6 +65,8 @@ class CatalogJourneyTest {
         repeat(5) {
             list.performScrollToNode(hasTestTag("answer-0"))
             app.onNodeWithTag("answer-0").performClick()
+            list.performScrollToNode(hasText("Conferma risposta"))
+            app.onNodeWithText("Conferma risposta").performClick()
             list.performScrollToNode(hasText("Continua"))
             app.onNodeWithText("Continua").performClick()
         }

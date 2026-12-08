@@ -11,7 +11,9 @@ struct MediQuizApp: App {
     var body: some Scene {
         WindowGroup {
             if let catalog {
-                CatalogScreen(catalog: catalog)
+                CatalogScreen(catalog: catalog).tint(Color(uiColor: UIColor { traits in
+                    traits.userInterfaceStyle == .dark ? .systemMint : UIColor(red: 0, green: 0.35, blue: 0.29, alpha: 1)
+                }))
             } else {
                 Text("Il catalogo manca dal pacchetto installato.")
             }
@@ -48,8 +50,9 @@ struct CatalogScreen: View {
                         }
                     }
                     if feed.configured {
-                        Button("Aggiorna programmi e appelli") { Task { await feed.synchronize() } }.disabled(feed.busy)
+                        Button(feed.busy ? "Aggiornamento in corso…" : "Aggiorna programmi e appelli") { Task { await feed.synchronize() } }.disabled(feed.busy)
                         if !feed.status.isEmpty { Text(feed.status) }
+                        if let last = feed.lastSync { Text("Ultimo aggiornamento · " + last.formatted()).font(.footnote) }
                     }
                     ForEach(groups, id: \.title) { group in
                         Section(group.title) {
@@ -69,7 +72,10 @@ struct CatalogScreen: View {
                             ForEach(activities.indices, id: \.self) { Text(activities[$0].displayText) }
                         }
                     }
-                    if groups.isEmpty { Text("Nessun esame corrisponde alla ricerca.") }
+                    if groups.isEmpty && activities.isEmpty {
+                        Text("Nessun esame corrisponde alla ricerca.")
+                        Button("Azzera filtri") { query = ""; year = 0 }
+                    }
                 }
                 .searchable(text: $query, prompt: "Cerca un esame")
                 .navigationTitle("Catalogo degli esami")
@@ -94,14 +100,32 @@ struct CourseScreen: View {
     let materials: [MediCatalog.Material]
     var dates: [ExamDate] { feed.local.examDates(plan: plan.id, course: course.id) }
 
+    private var nextDates: [ExamDate] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Europe/Rome")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let upcoming = dates.filter { $0.date >= today }
+        guard let first = upcoming.first else { return [] }
+        return upcoming.filter { $0.sittingID == first.sittingID }
+    }
+
     var body: some View {
         List {
             Section {
+                Text(course.title).font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
                 Text(plan.title)
                 Text("Anno \(course.year) · \(course.schedule)")
                 if let url = URL(string: plan.source) {
                     Link("Piano ufficiale UniNA (online)", destination: url)
                 }
+            }
+            Section("Prossimo appello") {
+                if nextDates.isEmpty { Text("Nessuna data futura pubblicata.") }
+                let next = nextDates
+                ForEach(next, id: \.proof) { date in Text(date.displayText) }
+                if let source = next.first?.source, let url = URL(string: source) { Link("Fonte del prossimo appello (online)", destination: url) }
             }
             Section {
                 NavigationLink {
@@ -111,16 +135,19 @@ struct CourseScreen: View {
                 }
                 .accessibilityIdentifier("exam-quiz")
             }
-            ForEach(course.terms, id: \.semester) { term in
-                Section(term.module.isEmpty ? "Programma" : "Modulo \(term.module)") {
-                    let published = feed.local.program(plan: plan.id, course: course.id, term: term)
-                    Text(published.text ?? "Programma offline non disponibile").accessibilityIdentifier("program-body")
-                    if let sheet = published.source, let url = URL(string: sheet) {
-                        Link("Fonte del programma (online)", destination: url)
+            DisclosureGroup("Programma") {
+                ForEach(course.terms, id: \.semester) { term in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !term.module.isEmpty { Text("Modulo \(term.module)").font(.headline) }
+                        let published = feed.local.program(plan: plan.id, course: course.id, term: term)
+                        Text(published.text ?? "Programma offline non disponibile").accessibilityIdentifier("program-body")
+                        if let sheet = published.source, let url = URL(string: sheet) {
+                            Link("Fonte del programma (online)", destination: url)
+                        }
                     }
                 }
             }
-            Section("Appelli") {
+            DisclosureGroup("Tutti gli appelli") {
                 if dates.isEmpty { Text("Nessun contenuto pubblicato") }
                 if let source = dates.first?.source, let url = URL(string: source) { Link("Fonte UniNA (online)", destination: url) }
                 ForEach(dates, id: \.proof) { date in
@@ -133,11 +160,11 @@ struct CourseScreen: View {
                     }
                 }
             }
-            Section("Materiali") {
+            DisclosureGroup("Materiali") {
                 if materials.isEmpty { Text("Nessun contenuto pubblicato") }
                 ForEach(materials, id: \.id) { MaterialRow(item: $0) }
             }
-            Section("Esperienze approvate") {
+            DisclosureGroup("Esperienze approvate") {
                 let stories = feed.local.experiences(plan: plan.id, course: course.id)
                 if stories.isEmpty { Text("Nessun contenuto pubblicato") }
                 ForEach(stories, id: \.id) { story in
@@ -146,7 +173,7 @@ struct CourseScreen: View {
                 NavigationLink("Scrivi un’esperienza orale") { ContributionForm(plan: plan.id, course: course, kind: "orale", proof: "") }
             }
         }
-        .navigationTitle(course.title)
+        .navigationTitle("Scheda esame")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -163,6 +190,7 @@ struct CourseQuizArea: View {
     @State private var index = 0
     @State private var score = 0
     @State private var answered = false
+    @State private var picked: String?
     private var settingsKey: String { "quiz-\(plan.id)-\(course.id)" }
 
     var body: some View {
@@ -228,7 +256,7 @@ struct CourseQuizArea: View {
                 }
                 Button("Avvia quiz") {
                     let drawn = training.draw(bank: available, selected: Array(filter), count: Int32(count))
-                    index = 0; score = 0; answered = false; questions = drawn
+                    index = 0; score = 0; answered = false; picked = nil; questions = drawn
                 }.disabled(available.isEmpty)
             }
             Section {
@@ -246,20 +274,33 @@ struct CourseQuizArea: View {
     private func questionView(_ training: ExamTraining, _ q: PracticeItem) -> some View {
         List {
             Section {
+                ProgressView(value: Double(index + 1), total: Double(questions.count))
                 Text("Domanda \(index + 1) di \(questions.count)")
                 Text(training.source(item: q)).font(.caption)
-                Text(q.prompt)
+                Text(q.prompt).font(.title3.weight(.semibold))
             }
             ForEach(q.options, id: \.id) { option in
-                Button(option.label) {
-                    guard !answered else { return }
-                    if training.answer(item: q, selected: option.id, last: index + 1 == questions.count) { score += 1 }
-                    answered = true
-                }.disabled(answered).accessibilityIdentifier("answer-" + option.id)
+                Button {
+                    picked = option.id
+                } label: {
+                    HStack {
+                        Image(systemName: picked == option.id ? "checkmark.circle.fill" : "circle")
+                        Text(option.label)
+                    }.frame(minHeight: 44)
+                }
+                .accessibilityAddTraits(picked == option.id ? .isSelected : [])
+                .disabled(answered).accessibilityIdentifier("answer-" + option.id)
             }
-            if answered {
+            if !answered {
+                Button("Conferma risposta") {
+                    guard !answered, let picked else { return }
+                    if training.answer(item: q, selected: picked, last: index + 1 == questions.count) { score += 1 }
+                    answered = true
+                }.disabled(picked == nil)
+            } else {
+                Text(picked == q.correct ? "Risposta corretta" : "Risposta errata")
                 Text("Soluzione registrata: " + (q.options.first { $0.id == q.correct }?.label ?? ""))
-                Button("Continua") { index += 1; answered = false }
+                Button("Continua") { index += 1; answered = false; picked = nil }
             }
             Button("Torna ai quiz") { questions = []; index = 0; answered = false }
         }

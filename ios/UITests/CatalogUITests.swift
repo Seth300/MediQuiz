@@ -7,6 +7,7 @@ final class CatalogUITests: XCTestCase {
         app.buttons["plan-2025"].tap()
         search("Istologia", in: app)
         app.buttons["course-istologia"].tap()
+        app.buttons["Programma"].tap()
         XCTAssertTrue(app.staticTexts["program-body"].label.contains("10) Gastrulazione"))
         app.buttons["exam-quiz"].tap()
         XCTAssertTrue(app.staticTexts["Nessun quesito pubblicato per questo esame."].exists)
@@ -30,6 +31,9 @@ final class CatalogUITests: XCTestCase {
             let option = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'answer-'")).firstMatch
             XCTAssertTrue(option.waitForExistence(timeout: 5))
             option.tap()
+            let confirm = app.buttons["Conferma risposta"]
+            if !confirm.isHittable { app.swipeUp() }
+            confirm.tap()
             let next = app.buttons["Continua"]
             if !next.isHittable { app.swipeUp() }
             next.tap()

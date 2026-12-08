@@ -19,7 +19,7 @@ struct MaterialRow: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text(item.title)
-            Text(item.version).font(.caption)
+            Text(item.version + " · " + (item.downloadable ? (local == nil ? "Scaricabile" : "Salvato sul dispositivo") : "Solo online")).font(.subheadline)
             if !item.downloadable, let url = URL(string: item.url) {
                 Link("Apri online", destination: url)
             }

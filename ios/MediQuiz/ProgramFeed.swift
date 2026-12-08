@@ -7,6 +7,7 @@ final class ProgramFeed: ObservableObject {
     let local: Updates
     @Published var revision: Int64
     @Published var status = ""
+    @Published var lastSync = UserDefaults.standard.object(forKey: "lastCatalogSync") as? Date
     @Published var busy = false
     private let root = Bundle.main.object(forInfoDictionaryKey: "CatalogAPI") as? String ?? ""
     private let key = Bundle.main.object(forInfoDictionaryKey: "CatalogKey") as? String ?? ""
@@ -37,6 +38,8 @@ final class ProgramFeed: ObservableObject {
             guard (response as? HTTPURLResponse)?.statusCode == 200,
                   let json = String(data: data, encoding: .utf8) else { throw URLError(.badServerResponse) }
             try local.apply(response: json)
+            lastSync = Date()
+            UserDefaults.standard.set(lastSync, forKey: "lastCatalogSync")
             revision = local.revision()
             status = "Programmi aggiornati · revisione \(revision)"
         } catch { status = "Aggiornamento non riuscito. Ultima copia disponibile offline." }
