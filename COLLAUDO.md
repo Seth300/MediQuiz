@@ -2,6 +2,18 @@
 
 Il ramo di partenza `main` coincideva con il riferimento `bc4546aa4d4c2b1c6f241226e1dc113637b88a47`. La build e i test Android disponibili su quel commit sono passati. Il ramo di lavoro è `catalogo-offline`. Il progetto Android esistente rimane in `app/`, il modulo condiviso è in `catalog/`, il client SwiftUI in `ios/` e i servizi editoriali in `backend/`.
 
+## Quiz dell’esame · commit ae1238e
+
+Il percorso è scheda esame → Quiz dell’esame → Argomenti → Avvia quiz. Dalla stessa schermata si aprono Statistiche e Ripassa gli errori. «Solo domande sbagliate» restringe l’estrazione agli errori ancora esercitabili.
+
+- Superati 13 test JVM. Il test sugli storici combina tentativi del catalogo, conteggi installati e risposte nuove, riapre due volte la stessa area e controlla che i conteggi restino invariati.
+- Android 15 in modalità aereo. Dopo l’aggiornamento dell’APK di riferimento, l’interfaccia ha mostrato sette quiz completati, la risposta errata e la soluzione originali. Dal filtro degli errori è stato avviato il quiz sul quesito recuperato. In un secondo percorso sono passati la scelta dell’argomento FEGATO, cinque risposte e la lettura delle statistiche.
+- Sul simulatore iPhone sono passati la scelta degli argomenti, il quiz di cinque domande, il punteggio e la lettura del conteggio dei quiz completati. Restano da verificare i dispositivi fisici. Per aggiornare in sede su Android serve la firma della versione installata.
+
+[Esito dei test](https://github.com/Seth300/MediQuiz/actions/runs/48068051121) · [APK Android](https://github.com/Seth300/MediQuiz/actions/runs/48068051121/artifacts/16169124593) · [Build iOS per simulatore](https://github.com/Seth300/MediQuiz/actions/runs/48068051121/artifacts/16171992414)
+
+## Percorsi per fase
+
 | Fase | Come provarla dall’app | Riscontri e limiti |
 |---|---|---|
 | 1 · Catalogo | Installare, disattivare la rete e aprire l’app. Selezionare un piano, un anno e cercare un esame. Nel piano dal 2025/26 cercare Istologia e leggere fino al punto 10. Cercare Fisica per provare una scheda con contenuti mancanti. | Conteggi controllati per ciascuno dei sei anni in tutti e tre i piani. Le 109 schede piano–insegnamento corrispondono a 53 insegnamenti distinti. Attività come ADE e tesi sono consultabili a parte. Restano da censire le coorti antecedenti al 2019/20. |
