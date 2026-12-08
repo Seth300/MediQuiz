@@ -5,7 +5,7 @@ import MediCatalog
 
 struct MaterialRow: View {
     let item: MediCatalog.Material
-    @State private var saved = false
+    @State private var local: URL?
     @State private var busy = false
     @State private var message = ""
     @State private var preview: URL?
@@ -21,13 +21,16 @@ struct MaterialRow: View {
             Text(item.version).font(.caption)
             if !item.downloadable, let url = URL(string: item.url) {
                 Link("Apri online", destination: url)
-            } else if saved {
-                Button("Apri PDF offline") { preview = file }
+            }
+            if let local, item.downloadable {
+                Text("Sul dispositivo · " + (UserDefaults.standard.string(forKey: local.lastPathComponent) ?? local.lastPathComponent))
+                Button("Apri PDF offline") { preview = local }
                 Button("Rimuovi") {
-                    do { try FileManager.default.removeItem(at: file); saved = false }
+                    do { try FileManager.default.removeItem(at: local); self.local = nil }
                     catch { message = "Rimozione non riuscita" }
                 }
-            } else {
+            }
+            if item.downloadable && local != file {
                 Button(busy ? "Download in corso" : "Scarica PDF") {
                     Task { await download() }
                 }.disabled(busy)
@@ -35,7 +38,12 @@ struct MaterialRow: View {
             if !message.isEmpty { Text(message) }
         }
         .buttonStyle(.borderless)
-        .onAppear { saved = FileManager.default.fileExists(atPath: file.path) }
+        .onAppear {
+            let manager = FileManager.default
+            local = manager.fileExists(atPath: file.path) ? file : (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))?.first {
+                $0.deletingPathExtension().lastPathComponent.split(separator: "-").dropLast().joined(separator: "-") == item.id && $0.pathExtension == "pdf"
+            }
+        }
         .quickLookPreview($preview)
     }
 
@@ -53,7 +61,9 @@ struct MaterialRow: View {
             guard data.count == Int(item.size), hash == item.sha256 else { throw URLError(.cannotDecodeContentData) }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
-            saved = true
+            UserDefaults.standard.set(item.version,forKey:file.lastPathComponent)
+            if let local, local != file { try? FileManager.default.removeItem(at: local) }
+            local = file
         } catch { message = "Download non completato. Riprova." }
     }
 }

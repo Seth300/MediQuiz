@@ -8,6 +8,8 @@ targets:
     platform: iOS
     sources:
       - MediQuiz
+      - path: ../catalog/bundle/contribute.html
+        buildPhase: resources
       - path: ../catalog/bundle/catalog-v1.sqlite
         buildPhase: resources
     info:

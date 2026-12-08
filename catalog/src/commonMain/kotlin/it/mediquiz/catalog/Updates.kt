@@ -4,6 +4,8 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.serialization.json.*
 
+data class Experience(val id: String, val kind: String, val body: String, val partial: Boolean)
+
 data class PublishedProgram(val text: String?, val source: String?)
 
 /** The published overlay and its cursor share a transaction; the bundled seed remains read-only. */
@@ -17,6 +19,9 @@ class Updates(private val path: String, private val catalog: Catalog) {
         open { db ->
             db.prepare("CREATE TABLE IF NOT EXISTS cursor(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)").use { it.step() }
             db.prepare("INSERT OR IGNORE INTO cursor VALUES(1,-1)").use { it.step() }
+            db.prepare("CREATE TABLE IF NOT EXISTS materials(id TEXT PRIMARY KEY,plan TEXT,course TEXT,payload TEXT)").use { it.step() }
+            db.prepare("CREATE TABLE IF NOT EXISTS windows(proof TEXT PRIMARY KEY, expires TEXT)").use { it.step() }
+            db.prepare("CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,plan TEXT,course TEXT,kind TEXT,payload TEXT)").use { it.step() }
             db.prepare("""CREATE TABLE IF NOT EXISTS dates(proof TEXT PRIMARY KEY,plan TEXT,course TEXT,
                 session TEXT,number INTEGER,kind TEXT,date TEXT,source TEXT,restriction TEXT,retired INTEGER)""").use { it.step() }
             db.prepare("""CREATE TABLE IF NOT EXISTS programs(plan TEXT,course TEXT,module TEXT,
@@ -40,6 +45,42 @@ class Updates(private val path: String, private val catalog: Catalog) {
                 require(current == base && (full || next >= current)) { "Aggiornamento superato" }
                 if (full) db.prepare("DELETE FROM programs").use { it.step() }
                 if (full) db.prepare("DELETE FROM dates").use { it.step() }
+                if (full) db.prepare("DELETE FROM materials").use { it.step() }
+                for (value in packet["materials"]?.jsonArray.orEmpty()) {
+                    val m = value.jsonObject
+                    val id = m.getValue("id").jsonPrimitive.content
+                    val sha = m.getValue("sha256").jsonPrimitive.content
+                    require(id.matches(Regex("[a-z0-9][a-z0-9_-]{0,80}")))
+                    require(m.getValue("url").jsonPrimitive.content.startsWith("https://"))
+                    require(sha.isEmpty() || (sha.matches(Regex("[0-9a-f]{64}")) && m.getValue("size").jsonPrimitive.int in 1..67108864))
+                    db.prepare("INSERT OR REPLACE INTO materials VALUES(?,?,?,?)").use {
+                        it.bindText(1,id); it.bindText(2,m.getValue("plan").jsonPrimitive.content)
+                        it.bindText(3,m.getValue("course").jsonPrimitive.content); it.bindText(4,m.toString()); it.step()
+                    }
+                }
+                if (full) db.prepare("DELETE FROM records").use { it.step() }
+                for (value in packet["records"]?.jsonArray.orEmpty()) {
+                    val record = value.jsonObject
+                    val id = record.getValue("id").jsonPrimitive.content
+                    if (record.getValue("retired").jsonPrimitive.boolean) {
+                        db.prepare("DELETE FROM records WHERE id=?").use { it.bindText(1,id); it.step() }
+                    } else {
+                        db.prepare("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?)").use {
+                            it.bindText(1,id); it.bindText(2,record.getValue("plan").jsonPrimitive.content)
+                            it.bindText(3,record.getValue("course").jsonPrimitive.content)
+                            it.bindText(4,record.getValue("kind").jsonPrimitive.content)
+                            it.bindText(5,record.toString()); it.step()
+                        }
+                    }
+                }
+                db.prepare("DELETE FROM windows").use { it.step() }
+                for (value in packet["windows"]?.jsonArray.orEmpty()) {
+                    val window = value.jsonObject
+                    db.prepare("INSERT INTO windows VALUES(?,?)").use {
+                        it.bindText(1,window.getValue("proof").jsonPrimitive.content)
+                        it.bindText(2,window.getValue("until").jsonPrimitive.content); it.step()
+                    }
+                }
                 for (value in packet["dates"]?.jsonArray.orEmpty()) {
                     val entry = value.jsonObject
                     fun field(key: String) = entry.getValue(key).jsonPrimitive.content
@@ -82,6 +123,51 @@ class Updates(private val path: String, private val catalog: Catalog) {
             }
         }
     }
+
+    fun materials(plan: String,course: String): List<Material> = open { db ->
+        val result = catalog.materials(plan,course).associateBy { it.id }.toMutableMap()
+        db.prepare("SELECT id,payload FROM materials WHERE plan=? AND course=?").use {
+            it.bindText(1,plan); it.bindText(2,course)
+            while (it.step()) {
+                val id = it.getText(0)
+                val data = Json.parseToJsonElement(it.getText(1)).jsonObject
+                fun field(key: String) = data.getValue(key).jsonPrimitive.content
+                if (data.getValue("retired").jsonPrimitive.boolean) result.remove(id)
+                else result[id] = Material(id,field("title"),field("version"),field("url"),field("sha256"),data.getValue("size").jsonPrimitive.int)
+            }
+        }
+        result.values.sortedBy { it.title }
+    }
+
+    fun openWindow(proof: String): String? = open { db ->
+        db.prepare("SELECT expires FROM windows WHERE proof=?").use {
+            it.bindText(1,proof)
+            if (it.step()) it.getText(0) else null
+        }
+    }
+
+    private fun records(plan: String,course: String): List<JsonObject> = open { db ->
+        db.prepare("SELECT payload FROM records WHERE plan=? AND course=? ORDER BY id").use {
+            it.bindText(1,plan); it.bindText(2,course)
+            buildList { while (it.step()) add(Json.parseToJsonElement(it.getText(0)).jsonObject) }
+        }
+    }
+
+    fun experiences(plan: String,course: String): List<Experience> = records(plan,course)
+        .filter { it.getValue("kind").jsonPrimitive.content != "quiz" }.map {
+            Experience(it.getValue("id").jsonPrimitive.content,it.getValue("kind").jsonPrimitive.content,
+                it.getValue("body").jsonPrimitive.content,it.getValue("partial").jsonPrimitive.boolean)
+        }
+
+    fun quizBank(plan: String,course: String): List<PracticeItem> = records(plan,course)
+        .filter { it.getValue("kind").jsonPrimitive.content == "quiz" }.map {
+            PracticeItem(it.getValue("id").jsonPrimitive.content,it.getValue("revision").jsonPrimitive.long,
+                "",it.getValue("body").jsonPrimitive.content,it.getValue("solution").jsonPrimitive.content,
+                it.getValue("options").jsonArray.map { value ->
+                    val option = value.jsonObject
+                    AnswerOption(option.getValue("id").jsonPrimitive.content,option.getValue("label").jsonPrimitive.content)
+                })
+        }
 
     fun examDates(plan: String, course: String): List<ExamDate> = open { db ->
         val dates = catalog.examDates(plan,course).associateBy { it.proof }.toMutableMap()

@@ -4,13 +4,41 @@ final class CatalogUITests: XCTestCase {
     func testFreshCatalogAndProgram() {
         let app = XCUIApplication()
         app.launch()
-        app.buttons["Immatricolati dal 2025/26"].tap()
-        let search = app.searchFields.firstMatch
-        if !search.exists { app.swipeDown() }
-        search.tap()
-        search.typeText("Istologia")
-        app.buttons.containing(.staticText, identifier: "Istologia ed embriologia umana").firstMatch.tap()
-        XCTAssertTrue(app.staticTexts.containing(
-            NSPredicate(format: "label CONTAINS %@", "Gastrulazione")).firstMatch.exists)
+        app.buttons["plan-2025"].tap()
+        search("Istologia", in: app)
+        app.buttons["course-istologia"].tap()
+        XCTAssertTrue(app.staticTexts["program-body"].label.contains("10) Gastrulazione"))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
+        if app.buttons["Annulla"].exists { app.buttons["Annulla"].tap() }
+        let change = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cambia piano")).firstMatch
+        if !change.exists { app.swipeDown() }
+        change.tap()
+        app.buttons["plan-2019"].tap()
+        search("Anatomia umana 2", in: app)
+        app.buttons["course-au2"].tap()
+        app.buttons["pilot-quiz"].tap()
+        app.buttons["Avvia quiz"].tap()
+        for _ in 0..<5 {
+            let option = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'answer-'")).firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 5))
+            option.tap()
+            let next = app.buttons["Continua"]
+            if !next.isHittable { app.swipeUp() }
+            next.tap()
+        }
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Punteggio:'")).firstMatch.exists)
+    }
+
+    private func search(_ text: String, in app: XCUIApplication) {
+        let field = app.searchFields.firstMatch
+        if !field.exists { app.swipeDown() }
+        field.tap()
+        if let value = field.value as? String, value != field.placeholderValue, !value.isEmpty {
+            field.press(forDuration: 1.0)
+            if app.menuItems["Select All"].exists { app.menuItems["Select All"].tap() }
+        }
+        field.typeText(text)
+        if app.keyboards.buttons["Search"].exists { app.keyboards.buttons["Search"].tap() }
     }
 }

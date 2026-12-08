@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributo</title>
+<style>body{font:1rem system-ui;max-width:40rem;margin:auto;padding:1rem;color:#153a34}label{display:block;margin:.8rem 0}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:.5rem}button{font:inherit;padding:.6rem 1rem;margin:.5rem 0}output{display:block}</style>
+<h1 id="title"></h1><p id="context"></p>
+<form id="form"><label>Testo<textarea id="body" rows="6" required maxlength="20000"></textarea></label>
+<section id="written" hidden><label>Opzioni ricordate, una per riga<textarea id="options" rows="3"></textarea></label>
+<label>Risposta presunta<input id="presumed"></label></section>
+<p>La bozza è salvata su questo dispositivo. L’invio richiede un account studente.</p>
+<label>Email<input id="email" type="email" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button id="send">Invia in revisione</button></form><output id="message" aria-live="polite"></output>
+<script>
+const el = id => document.getElementById(id);
+const params = new URLSearchParams(location.hash.slice(1));
+const plan = params.get('plan'), course = params.get('course'), proof = params.get('proof') || null;
+const kind = params.get('kind') === 'scritto' ? 'scritto' : 'orale';
+const storage = 'draft/' + JSON.stringify([plan,course,proof,kind]);
+const fresh = () => {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+  const h=Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
+  return {id:[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-'),body:'',options:'',presumed:''};
+};
+let draft = JSON.parse(localStorage.getItem(storage) || 'null') || fresh();
+el('title').textContent = kind === 'scritto' ? 'Ricordo di una prova scritta' : 'Esperienza orale';
+el('context').textContent = params.get('title') + (proof ? ' · ' + proof : '');
+el('written').hidden = kind !== 'scritto';
+for (const key of ['body','options','presumed']) {
+  el(key).value = draft[key];
+  el(key).oninput = () => { draft[key]=el(key).value; localStorage.setItem(storage,JSON.stringify(draft)); el('message').textContent='Bozza salvata'; };
+}
+el('form').onsubmit = async event => {
+  event.preventDefault();
+  const api = params.get('api'), key = params.get('key');
+  if (!api || !key) { el('message').textContent='Servizio di invio non configurato. Bozza conservata.';return; }
+  el('send').disabled=true;
+  const post=async(path,payload,token) => {
+    const endpoint=new URL(path,api);
+    if(endpoint.protocol!=='https:') throw Error('Endpoint non valido');
+    const headers={'Content-Type':'application/json',apikey:key};
+    if(token) headers.Authorization='Bearer '+token;
+    const response=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok) throw Error(data.message || data.error_description || 'Invio non riuscito');
+    return data;
+  };
+  try {
+    const auth=await post('/auth/v1/token?grant_type=password',{email:el('email').value,password:el('password').value});
+    const receipt=await post('/rest/v1/rpc/submit_contribution',{p_client:draft.id,p_plan:plan,p_course:course,p_kind:kind,
+      p_proof:proof,p_body:draft.body,p_options:draft.options.split('\n').map(s=>s.trim()).filter(Boolean),p_presumed:draft.presumed},auth.access_token);
+    localStorage.removeItem(storage); draft=fresh();
+    for(const field of ['body','options','presumed','password']) el(field).value='';
+    el('message').textContent='Ricevuta '+receipt+' · In revisione';
+  }catch(error){el('message').textContent=error.message+' · Bozza conservata';}
+  finally{el('send').disabled=false;}
+};
+</script></html>

@@ -53,13 +53,14 @@ struct CatalogScreen: View {
                     }
                     ForEach(courses, id: \.id) { course in
                         NavigationLink {
-                            CourseScreen(feed: feed, plan: plan, course: course, materials: catalog.materials(plan: plan.id, course: course.id))
+                            CourseScreen(feed: feed, plan: plan, course: course, materials: feed.local.materials(plan: plan.id, course: course.id))
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(course.title)
                                 Text("Anno \(course.year)").font(.caption)
                             }
                         }
+                        .accessibilityIdentifier("course-" + course.id)
                     }
                     let activities = catalog.otherActivities(plan: plan.id, year: Int32(year), query: query)
                     if !activities.isEmpty {
@@ -73,7 +74,7 @@ struct CatalogScreen: View {
                 .navigationTitle("Catalogo degli esami")
             } else {
                 List(catalog.plans, id: \.id) { plan in
-                    Button(plan.title) { planID = plan.id }
+                    Button(plan.title) { planID = plan.id }.accessibilityIdentifier("plan-" + plan.id)
                 }
                 .navigationTitle("Scegli il piano di studi")
             }
@@ -104,25 +105,44 @@ struct CourseScreen: View {
             ForEach(course.terms, id: \.semester) { term in
                 Section(term.module.isEmpty ? "Programma" : "Modulo \(term.module)") {
                     let published = feed.local.program(plan: plan.id, course: course.id, term: term)
-                    Text(published.text ?? "Programma offline non disponibile")
+                    Text(published.text ?? "Programma offline non disponibile").accessibilityIdentifier("program-body")
                     if let sheet = published.source, let url = URL(string: sheet) {
                         Link("Fonte del programma (online)", destination: url)
                     }
                 }
             }
             if course.id == "au2" {
-                NavigationLink("Quiz offline · banca di test") { PracticeScreen() }
-            } else { Text("Quiz · Nessun quesito pubblicato") }
+                NavigationLink("Quiz offline · banca di test") { PracticeScreen() }.accessibilityIdentifier("pilot-quiz")
+            }
+            let bank = feed.local.quizBank(plan: plan.id, course: course.id)
+            if !bank.isEmpty {
+                NavigationLink("Quiz pubblicati · \(bank.count)") { PracticeScreen(bank: bank, history: "history-\(plan.id)-\(course.id).sqlite") }
+            } else if course.id != "au2" { Text("Quiz · Nessun quesito pubblicato") }
             Section("Appelli") {
                 if dates.isEmpty { Text("Nessun contenuto pubblicato") }
                 if let source = dates.first?.source, let url = URL(string: source) { Link("Fonte UniNA (online)", destination: url) }
-                ForEach(dates.indices, id: \.self) { Text(dates[$0].displayText) }
+                ForEach(dates, id: \.proof) { date in
+                    Text(date.displayText)
+                    if date.kind == "scritto" {
+                        NavigationLink(feed.local.openWindow(proof: date.proof) == nil ? "Bozza dello scritto · raccolta chiusa" : "Invia un ricordo dello scritto") { ContributionForm(plan: plan.id, course: course, kind: "scritto", proof: date.proof) }
+                    }
+                    if date.kind == "orale" {
+                        NavigationLink("Esperienza su questa prova") { ContributionForm(plan: plan.id, course: course, kind: "orale", proof: date.proof) }
+                    }
+                }
             }
             Section("Materiali") {
                 if materials.isEmpty { Text("Nessun contenuto pubblicato") }
                 ForEach(materials, id: \.id) { MaterialRow(item: $0) }
             }
-            Section("Esperienze approvate") { Text("Nessun contenuto pubblicato") }
+            Section("Esperienze approvate") {
+                let stories = feed.local.experiences(plan: plan.id, course: course.id)
+                if stories.isEmpty { Text("Nessun contenuto pubblicato") }
+                ForEach(stories, id: \.id) { story in
+                    Text(story.kind + (story.partial ? " · incompleta" : "") + "\n" + story.body)
+                }
+                NavigationLink("Scrivi un’esperienza orale") { ContributionForm(plan: plan.id, course: course, kind: "orale", proof: "") }
+            }
         }
         .navigationTitle(course.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -130,10 +150,15 @@ struct CourseScreen: View {
 }
 
 struct PracticeScreen: View {
-    private static let practice = Practice(
+    private let bank: [PracticeItem]?
+    private let practice: Practice
+    init(bank: [PracticeItem]? = nil, history: String = "pilot-history.sqlite") {
+        self.bank = bank
+        practice = Practice(
         seed: Bundle.main.path(forResource: "catalog-v1", ofType: "sqlite")!,
         history: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("pilot-history.sqlite").path)
+            .appendingPathComponent(history).path)
+    }
     @State private var subject = ""
     @State private var questions: [PracticeItem] = []
     @State private var index = 0
@@ -143,7 +168,7 @@ struct PracticeScreen: View {
 
     var body: some View {
         List {
-            Text("Quesiti storici della repository. Soluzioni prive di revisione scientifica.")
+            if bank == nil { Text("Quesiti storici della repository. Soluzioni prive di revisione scientifica.") }
             if index < questions.count {
                 let question = questions[index]
                 Text("Domanda \(index + 1) di \(questions.count)")
@@ -151,9 +176,9 @@ struct PracticeScreen: View {
                 ForEach(question.options, id: \.id) { option in
                     Button(option.label) {
                         guard !answered else { return }
-                        if Self.practice.answer(item: question, selected: option.id) { score += 1 }
+                        if practice.answer(item: question, selected: option.id) { score += 1 }
                         answered = true
-                    }.disabled(answered)
+                    }.disabled(answered).accessibilityIdentifier("answer-" + option.id)
                 }
                 if answered {
                     Text("Soluzione registrata: " + (question.options.first { $0.id == question.correct }?.label ?? ""))
@@ -161,24 +186,25 @@ struct PracticeScreen: View {
                 }
             } else {
                 if !questions.isEmpty { Text("Punteggio: \(score) su \(questions.count)") }
-                Text(Self.practice.summary())
-                Picker("Argomento", selection: $subject) {
+                Text(practice.summary())
+                if bank == nil { Picker("Argomento", selection: $subject) {
                     Text("Tutti gli argomenti").tag("")
-                    ForEach(Self.practice.subjects, id: \.self) { Text($0).tag($0) }
+                    ForEach(practice.subjects, id: \.self) { Text($0).tag($0) }
+                }
                 }
                 Button("Avvia quiz") {
-                    questions = Self.practice.draw(subject: subject)
+                    questions = bank.map { practice.drawPublished(bank: $0) } ?? practice.draw(subject: subject)
                     index = 0
                     score = 0
                     answered = false
                 }
                 Button("Ripassa gli errori") { review.toggle() }
                 if review {
-                    let errors = Self.practice.mistakes()
+                    let errors = practice.mistakes()
                     if errors.isEmpty { Text("Nessun errore registrato") }
                     ForEach(errors.indices, id: \.self) { Text(errors[$0]) }
                 }
             }
-        }.navigationTitle("Banca di test")
+        }.navigationTitle(bank == nil ? "Banca di test" : "Quiz pubblicati")
     }
 }

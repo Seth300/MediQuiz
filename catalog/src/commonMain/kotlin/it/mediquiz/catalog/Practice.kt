@@ -3,9 +3,9 @@ package it.mediquiz.catalog
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 
-data class AnswerOption(val id: Int, val label: String)
-data class PracticeItem(val id: Int, val revision: Int, val subject: String, val prompt: String,
-                        val correct: Int, val options: List<AnswerOption>)
+data class AnswerOption(val id: String, val label: String)
+data class PracticeItem(val id: String, val revision: Long, val subject: String, val prompt: String,
+                        val correct: String, val options: List<AnswerOption>)
 
 class Practice(seed: String, private val history: String) {
     private val items: List<PracticeItem>
@@ -15,11 +15,11 @@ class Practice(seed: String, private val history: String) {
         val db = BundledSQLiteDriver().open(seed, SQLITE_OPEN_READONLY)
         try {
             val options = db.rows("SELECT question,id,label FROM options ORDER BY question,id") {
-                it.getInt(0) to AnswerOption(it.getInt(1), it.getText(2))
+                it.getInt(0) to AnswerOption(it.getInt(1).toString(), it.getText(2))
             }.groupBy({ it.first }, { it.second })
             items = db.rows("SELECT id,revision,subject,prompt,correct FROM quiz WHERE course='au2'") {
-                PracticeItem(it.getInt(0), it.getInt(1), it.getText(2), it.getText(3),
-                    it.getInt(4), options.getValue(it.getInt(0)))
+                PracticeItem(it.getInt(0).toString(), it.getLong(1), it.getText(2), it.getText(3),
+                    it.getInt(4).toString(), options.getValue(it.getInt(0)))
             }
         } finally { db.close() }
         personal { connection ->
@@ -37,17 +37,19 @@ class Practice(seed: String, private val history: String) {
     fun draw(subject: String): List<PracticeItem> =
         items.filter { subject.isEmpty() || it.subject == subject }.shuffled().take(5)
 
-    fun answer(item: PracticeItem, selected: Int): Boolean {
+    fun drawPublished(bank: List<PracticeItem>): List<PracticeItem> = bank.shuffled().take(5)
+
+    fun answer(item: PracticeItem, selected: String): Boolean {
         val label = item.options.first { it.id == selected }.label
         personal { db ->
             db.prepare("INSERT INTO attempts(question,revision,subject,prompt,selected,selected_label,correct,correct_label) VALUES(?,?,?,?,?,?,?,?)").use {
-                it.bindInt(1, item.id)
-                it.bindInt(2, item.revision)
+                it.bindText(1, item.id)
+                it.bindLong(2, item.revision)
                 it.bindText(3, item.subject)
                 it.bindText(4, item.prompt)
-                it.bindInt(5, selected)
+                it.bindText(5, selected)
                 it.bindText(6, label)
-                it.bindInt(7, item.correct)
+                it.bindText(7, item.correct)
                 it.bindText(8, item.options.first { option -> option.id == item.correct }.label)
                 it.step()
             }

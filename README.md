@@ -43,7 +43,7 @@ Per iOS, eseguire Product → Test nello scheme MediQuiz su simulatore. Il workf
 
 ### Pubblicazione pilota dei programmi
 
-Applicare nell’ordine `backend/schema.sql`, `backend/targets.sql` e `backend/calendar.sql` a un nuovo progetto di test Supabase. Creare un utente Auth per l’editore e inserire il relativo UUID in `public.catalog_admins` dalla console del proprietario. Servire `backend/admin` con `python3 -m http.server 3000 --directory backend/admin`, aprire il pannello e accedere con URL progetto, chiave pubblicabile, email e password. Il server controlla il ruolo a ogni pubblicazione.
+Applicare nell’ordine `backend/schema.sql`, `backend/targets.sql`, `backend/calendar.sql`, `backend/program_import.sql`, `backend/contributions.sql` e `backend/materials.sql` a un nuovo progetto di test Supabase. Creare un utente Auth per l’editore e inserire il relativo UUID in `public.catalog_admins` dalla console del proprietario. Servire `backend/admin` con `python3 -m http.server 3000 --directory backend/admin`, aprire il pannello e accedere con URL progetto, chiave pubblicabile, email e password. Il server controlla il ruolo a ogni pubblicazione.
 
 Per Android impostare `CATALOG_API` e `CATALOG_KEY` nelle proprietà Gradle locali. Per iOS usare gli omonimi build settings del target o passarli a xcodebuild. Entrambi i client accettano l’URL HTTPS del progetto e la chiave pubblicabile. La prima build funziona anche senza configurazione del servizio.
 
@@ -56,3 +56,12 @@ Il secondo ciclo è il pilota per la pubblicazione automatica delle corrisponden
 Nel piano dal 2025/26 aprire Istologia, scegliere «Scarica PDF» sulla scheda ufficiale, attivare la modalità aereo e scegliere «Apri PDF offline». «Rimuovi» libera la copia dal dispositivo. Prima di pubblicare una copia scaricata il client controlla dimensione e SHA-256. Per il piano storico le cartelle degli studenti di Istologia e Anatomia II e la guida di Istologia sono collegamenti solo online. I riferimenti sono in `catalog/data/materials.tsv`. Usi e permessi di redistribuzione dei singoli file Drive restano da accertare. [Drive degli studenti](https://drive.google.com/drive/folders/1DAVrx6wgDvciNngkp7g-b7ZqjiqDL9SI)
 
 Per ripetere le verifiche di pubblicazione, entrare in `backend/test` ed eseguire `npm ci && node publication.mjs`. Il test usa PostgreSQL tramite PGlite e simula l’identità Supabase Auth. Verifica lettura anonima, ruoli, concorrenza sulla revisione, replay, ritiro, recupero, conflitto manuale e storico.
+
+
+### Esperienze e revisione
+
+Dal fondo della scheda si può scrivere una bozza orale. La compilazione funziona anche senza rete e una chiusura del modulo conserva il testo. Per inviare serve un account Supabase Auth del progetto configurato. La password resta in memoria durante l’invio. Il pannello permette al moderatore di correggere, approvare, rifiutare e ritirare. Le esperienze approvate si leggono offline dopo la sincronizzazione.
+
+Per uno scritto, importare prima la prova nel pannello, selezionarla, scegliere la scadenza e aprire la raccolta. Dopo la sincronizzazione compare «Invia un ricordo dello scritto» accanto alla prova. Ogni bozza ha un UUID. Se la risposta si perde, il server restituisce la ricevuta al nuovo tentativo. La chiusura viene controllata sul server. L’amministratore seleziona i frammenti approvati, pubblica la ricostruzione e può contrassegnarla incompleta. Nella sezione Quesito sceglie la fonte, assegna ID alle opzioni, indica la soluzione e conferma la verifica. Il quesito entra nelle esercitazioni dell’insegnamento dopo l’aggiornamento. Il numero del quesito permette aggiornamenti e ritiri senza duplicati.
+
+Per acquisire i PDF da configurazione editoriale, impostare fonte, anno e frequenza nel pannello, quindi eseguire periodicamente `python3 backend/fetch_programs.py` con le stesse variabili del processo appelli. «Usa anteprima acquisita» riporta il testo nell’editor. Le segnalazioni e il valore importato rimangono separati dalla pubblicazione manuale.
