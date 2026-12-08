@@ -1,0 +1,65 @@
+package it.mediquiz.catalog
+
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+
+data class StudyPlan(val id: String, val title: String, val source: String)
+data class Term(val semester: Int, val module: String, val sheet: String?, val program: String?)
+data class Course(val id: String, val title: String, val year: Int, val terms: List<Term>) {
+    val schedule: String get() = terms.joinToString(" · ") {
+        if (it.module.isEmpty()) "Semestre ${it.semester}" else "Modulo ${it.module}, semestre ${it.semester}"
+    }
+}
+
+internal fun <T> SQLiteConnection.rows(sql: String, read: (SQLiteStatement) -> T): List<T> {
+    val statement = prepare(sql)
+    try {
+        return buildList { while (statement.step()) add(read(statement)) }
+    } finally { statement.close() }
+}
+
+class Catalog(path: String) {
+    val plans: List<StudyPlan>
+    private val byPlan: Map<String, List<Course>>
+    private val aliases: Map<String, String>
+
+    init {
+        val db = BundledSQLiteDriver().open(path, SQLITE_OPEN_READONLY)
+        try {
+            plans = db.rows("SELECT id,title,source FROM plans ORDER BY id DESC") {
+                StudyPlan(it.getText(0), it.getText(1), it.getText(2))
+            }
+            aliases = db.rows("SELECT alias,course FROM aliases") { it.getText(0) to it.getText(1) }.toMap()
+            val parts = db.rows("""
+                SELECT p.plan,c.id,c.title,p.year,p.semester,p.module,s.source,g.academic_year,g.acquired,g.body
+                FROM placements p JOIN courses c ON c.id=p.course
+                LEFT JOIN sheets s USING(plan,course,module)
+                LEFT JOIN programs g USING(plan,course,module)
+                ORDER BY p.year,c.title,p.semester
+            """.trimIndent()) {
+                val program = if (it.isNull(9)) null else "${it.getText(7)} · UniNA · ${it.getText(8)}\n\n${it.getText(9)}"
+                val term = Term(it.getInt(4), it.getText(5), if (it.isNull(6)) null else it.getText(6), program)
+                it.getText(0) to Course(it.getText(1), it.getText(2), it.getInt(3), listOf(term))
+            }
+            byPlan = parts.groupBy({ it.first }, { it.second }).mapValues { (_, rows) ->
+                rows.groupBy { it.id }.values.map { group ->
+                    group.first().copy(terms = group.flatMap { it.terms })
+                }
+            }
+        } finally { db.close() }
+    }
+
+    fun search(plan: String, year: Int, query: String): List<Course> {
+        val text = query.trim().lowercase()
+        val words = text.replace(Regex("\\b2\\b"), "ii").replace(Regex("\\b1\\b"), "i")
+        return byPlan[plan].orEmpty().filter {
+            (year == 0 || it.year == year) &&
+                (it.title.lowercase().contains(words) || aliases[text] == it.id ||
+                    it.terms.any { term -> term.module.isNotEmpty() &&
+                        ("${it.title} ${term.module}".lowercase().contains(text) ||
+                         "${it.title} modulo ${term.module}".lowercase().contains(text)) })
+        }
+    }
+}

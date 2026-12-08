@@ -1,0 +1,48 @@
+package it.mediquiz.catalog
+
+import java.io.File
+import kotlin.test.*
+
+class CatalogTest {
+    private val seed = File("bundle/catalog-v1.sqlite").absolutePath
+    private val catalog = Catalog(seed)
+
+    @Test fun censusMatchesSixYearsOfEachPlan() {
+        val expected = mapOf("2019" to listOf(7,7,7,8,7,5), "2024" to listOf(7,3,6,8,6,4),
+            "2025" to listOf(6,4,6,8,6,4))
+        assertEquals(expected.keys, catalog.plans.map { it.id }.toSet())
+        for ((plan, counts) in expected) {
+            assertEquals(counts, (1..6).map { catalog.search(plan, it, "").size })
+        }
+    }
+
+    @Test fun annualCoursesAndAliases() {
+        assertEquals(listOf("1","2"), catalog.search("2025", 2, "Anatomia umana 2").single().terms.map { it.module })
+        assertEquals("au2", catalog.search("2019", 2, "anatomia umana 2").single().id)
+        assertEquals("mei", catalog.search("2024", 2, "mi1").single().id)
+        assertTrue(catalog.search("2019", 1, "anatomia").isEmpty())
+    }
+
+    @Test fun programIsOfflineAndBoundToItsPlan() {
+        val term = catalog.search("2025",1,"istologia").single().terms.single()
+        assertTrue(term.program!!.contains("10) Gastrulazione"))
+        assertTrue(term.sheet!!.contains("Scheda"))
+        assertNull(catalog.search("2019",2,"istologia").single().terms.single().program)
+    }
+
+    @Test fun historicPracticePersistsItsOwnAnswerSnapshot() {
+        val history = File.createTempFile("practice", ".sqlite")
+        try {
+            val practice = Practice(seed, history.path)
+            val set = practice.draw("SNC")
+            assertTrue(set.isNotEmpty())
+            assertTrue(set.all { it.subject == "SNC" })
+            assertEquals(set.size, set.distinctBy { it.id }.size)
+            val q = set.first()
+            assertFalse(practice.answer(q, q.options.first { it.id != q.correct }.id))
+            val reopened = Practice(seed, history.path)
+            assertEquals("Risposte corrette: 0 su 1", reopened.summary())
+            assertTrue(reopened.mistakes().single().contains(q.prompt))
+        } finally { history.delete() }
+    }
+}

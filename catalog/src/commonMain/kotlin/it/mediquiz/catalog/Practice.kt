@@ -1,0 +1,69 @@
+package it.mediquiz.catalog
+
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+
+data class AnswerOption(val id: Int, val label: String)
+data class PracticeItem(val id: Int, val revision: Int, val subject: String, val prompt: String,
+                        val correct: Int, val options: List<AnswerOption>)
+
+class Practice(seed: String, private val history: String) {
+    private val items: List<PracticeItem>
+    val subjects: List<String> get() = items.map { it.subject }.distinct().sorted()
+
+    init {
+        val db = BundledSQLiteDriver().open(seed, SQLITE_OPEN_READONLY)
+        try {
+            val options = db.rows("SELECT question,id,label FROM options ORDER BY question,id") {
+                it.getInt(0) to AnswerOption(it.getInt(1), it.getText(2))
+            }.groupBy({ it.first }, { it.second })
+            items = db.rows("SELECT id,revision,subject,prompt,correct FROM quiz WHERE course='au2'") {
+                PracticeItem(it.getInt(0), it.getInt(1), it.getText(2), it.getText(3),
+                    it.getInt(4), options.getValue(it.getInt(0)))
+            }
+        } finally { db.close() }
+        personal { connection ->
+            connection.prepare("""CREATE TABLE IF NOT EXISTS attempts(
+                attempt INTEGER PRIMARY KEY, question INTEGER, revision INTEGER, subject TEXT,
+                prompt TEXT, selected INTEGER, selected_label TEXT, correct INTEGER, correct_label TEXT)""").use { it.step() }
+        }
+    }
+
+    private fun <T> personal(block: (androidx.sqlite.SQLiteConnection) -> T): T {
+        val connection = BundledSQLiteDriver().open(history)
+        try { return block(connection) } finally { connection.close() }
+    }
+
+    fun draw(subject: String): List<PracticeItem> =
+        items.filter { subject.isEmpty() || it.subject == subject }.shuffled().take(5)
+
+    fun answer(item: PracticeItem, selected: Int): Boolean {
+        val label = item.options.first { it.id == selected }.label
+        personal { db ->
+            db.prepare("INSERT INTO attempts(question,revision,subject,prompt,selected,selected_label,correct,correct_label) VALUES(?,?,?,?,?,?,?,?)").use {
+                it.bindInt(1, item.id)
+                it.bindInt(2, item.revision)
+                it.bindText(3, item.subject)
+                it.bindText(4, item.prompt)
+                it.bindInt(5, selected)
+                it.bindText(6, label)
+                it.bindInt(7, item.correct)
+                it.bindText(8, item.options.first { option -> option.id == item.correct }.label)
+                it.step()
+            }
+        }
+        return selected == item.correct
+    }
+
+    fun summary(): String = personal { db ->
+        db.rows("SELECT COUNT(*),COALESCE(SUM(correct=selected),0) FROM attempts") {
+            "Risposte corrette: ${it.getInt(1)} su ${it.getInt(0)}"
+        }.single()
+    }
+
+    fun mistakes(): List<String> = personal { db ->
+        db.rows("SELECT prompt,selected_label,correct_label FROM attempts WHERE selected<>correct ORDER BY attempt DESC") {
+            "${it.getText(0)}\nRisposta data: ${it.getText(1)}\nSoluzione registrata: ${it.getText(2)}"
+        }
+    }
+}

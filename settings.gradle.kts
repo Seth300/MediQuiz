@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MediQuiz"
 include(":app")
- 
+include(":catalog")

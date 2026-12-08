@@ -38,3 +38,7 @@ google-services.json
 
 app/release/baselineProfiles/1/app-release.dm
 app/release/baselineProfiles/0/app-release.dm
+
+.kotlin/
+__pycache__/
+ios/MediQuiz.xcodeproj/

@@ -1,0 +1,36 @@
+name: Mobile
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash gradlew :app:assembleDebug :app:testDebugUnitTest :catalog:jvmTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediQuiz-Android-debug
+          path: app/build/outputs/apk/debug/*.apk
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: command -v xcodegen || brew install xcodegen
+      - working-directory: ios
+        run: |
+          xcodegen generate
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if "iPhone" in d["name"]))')
+          xcodebuild -project MediQuiz.xcodeproj -scheme MediQuiz -destination "id=$device" -parallel-testing-enabled NO -derivedDataPath build test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediQuiz-iOS-simulator
+          path: ios/build/Build/Products/Debug-iphonesimulator/MediQuiz.app
