@@ -1,6 +1,10 @@
 package com.example.mediquiz
 
 import android.content.Context
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import org.junit.Rule
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +15,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class InstalledUpgradeTest {
+    @get:Rule val app = createEmptyComposeRule()
+
     @Test fun previousApkDataSurvivesInstallReplace() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("installedUpgrade") == "true")
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -30,5 +36,40 @@ class InstalledUpgradeTest {
                 assertTrue(room.installedQuiz("mei").errors.isEmpty())
             }
         } finally { room.close() }
+
+        val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
+        val oldPlan = prefs.getString("plan", null)
+        try {
+            ActivityScenario.launch(CatalogActivity::class.java).use {
+                app.onNodeWithText("Immatricolati dal 2019/20 al 2023/24").performClick()
+                val search = app.onNode(hasSetTextAction())
+                search.performClick()
+                search.performTextReplacement("au2")
+                search.performImeAction()
+                val list = app.onNode(hasScrollAction() and !hasSetTextAction())
+                fun tap(label: String) {
+                    list.performScrollToNode(hasText(label))
+                    app.onNodeWithText(label).performClick()
+                }
+                tap("Anatomia umana II")
+                tap("Quiz dell’esame")
+                app.waitUntil(10000) { app.onAllNodesWithText("Avvia quiz").fetchSemanticsNodes().isNotEmpty() }
+                tap("Statistiche")
+                app.onNodeWithText("Quiz completati registrati: 7", substring = true).assertExists()
+                tap("Torna ai quiz")
+                tap("Ripassa gli errori")
+                app.onNodeWithText("Fixture aggiornamento").assertExists()
+                tap("Mostra risposta")
+                app.onNodeWithText("Risposta data: fixture B", substring = true).assertExists()
+                app.onNodeWithText("Soluzione registrata: fixture A", substring = true).assertExists()
+                tap("Torna ai quiz")
+                tap("Solo domande sbagliate")
+                tap("Avvia quiz")
+                app.onNodeWithText("Fixture aggiornamento").assertExists()
+                app.onNodeWithText("Domanda 1 di 1").assertExists()
+            }
+        } finally {
+            prefs.edit().putString("plan", oldPlan).commit()
+        }
     }
 }
