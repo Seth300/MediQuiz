@@ -34,7 +34,7 @@ internal fun CourseQuizArea(
                 }
             }
         }
-        if (plan.id == "2019" && course.id == "au2") item {
+        if (course.fixtureCount > 0) item {
             OutlinedButton(onClick = { onBank("fixture") }) { Text("Quiz offline · banca di test") }
         }
         if (plan.id == "2019" && Exam.fromId(course.id) != null) {

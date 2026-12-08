@@ -166,12 +166,12 @@ struct CourseQuizArea: View {
             Section("Banca pubblicata") {
                 Text(bank.isEmpty ? "Nessun quesito pubblicato per questo esame." : "Quesiti disponibili: \(bank.count)")
                 NavigationLink(bank.isEmpty ? "Consulta lo storico" : "Esercitati") {
-                    PracticeScreen(bank: bank, history: "history-\(plan.id)-\(course.id).sqlite")
+                    PracticeScreen(plan: plan, course: course, bank: bank)
                 }
             }
-            if plan.id == "2019" && course.id == "au2" {
+            if course.fixtureCount > 0 {
                 Section {
-                    NavigationLink("Quiz offline · banca di test") { PracticeScreen() }
+                    NavigationLink("Quiz offline · banca di test") { PracticeScreen(plan: plan, course: course, bank: nil) }
                         .accessibilityIdentifier("pilot-quiz")
                 }
             }
@@ -184,12 +184,13 @@ struct CourseQuizArea: View {
 struct PracticeScreen: View {
     private let bank: [PracticeItem]?
     private let practice: Practice
-    init(bank: [PracticeItem]? = nil, history: String = "pilot-history.sqlite") {
+    init(plan: StudyPlan, course: Course, bank: [PracticeItem]?) {
+        let history = course.historyFile(plan: plan.id, fixture: bank == nil)
         self.bank = bank
         practice = Practice(
         seed: Bundle.main.path(forResource: "catalog-v1", ofType: "sqlite")!,
         history: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(history).path)
+            .appendingPathComponent(history).path, fixtureCourse: bank == nil ? course.id : nil)
     }
     @State private var subject = ""
     @State private var questions: [PracticeItem] = []

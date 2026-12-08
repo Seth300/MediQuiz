@@ -9,21 +9,12 @@ data class AnswerOption(val id: String, val label: String)
 data class PracticeItem(val id: String, val revision: Long, val subject: String, val prompt: String,
                         val correct: String, val options: List<AnswerOption>)
 
-class Practice(seed: String, private val history: String) {
+class Practice(seed: String, private val history: String, fixtureCourse: String?) {
     private val items: List<PracticeItem>
     val subjects: List<String> get() = items.map { it.subject }.distinct().sorted()
 
     init {
-        val db = BundledSQLiteDriver().open(seed, SQLITE_OPEN_READONLY)
-        try {
-            val options = db.rows("SELECT question,id,label FROM options ORDER BY question,id") {
-                it.getInt(0) to AnswerOption(it.getInt(1).toString(), it.getText(2))
-            }.groupBy({ it.first }, { it.second })
-            items = db.rows("SELECT id,revision,subject,prompt,correct FROM quiz WHERE course='au2'") {
-                PracticeItem(it.getInt(0).toString(), it.getLong(1), it.getText(2), it.getText(3),
-                    it.getInt(4).toString(), options.getValue(it.getInt(0)))
-            }
-        } finally { db.close() }
+        items = if (fixtureCourse == null) emptyList() else loadFixture(seed, fixtureCourse)
         personal { db ->
             db.execSQL("BEGIN IMMEDIATE")
             try {
@@ -44,6 +35,28 @@ class Practice(seed: String, private val history: String) {
                 throw failure
             }
         }
+    }
+
+    private fun loadFixture(seed: String, course: String): List<PracticeItem> {
+        val db = BundledSQLiteDriver().open(seed, SQLITE_OPEN_READONLY)
+        try {
+            return db.prepare("""SELECT q.id,q.revision,q.subject,q.prompt,q.correct,o.id,o.label
+                FROM quiz q JOIN options o ON o.question=q.id WHERE q.course=? ORDER BY q.id,o.id""").use { row ->
+                row.bindText(1, course)
+                val items = mutableListOf<PracticeItem>()
+                var options = mutableListOf<AnswerOption>()
+                while (row.step()) {
+                    val id = row.getInt(0).toString()
+                    if (items.lastOrNull()?.id != id) {
+                        options = mutableListOf()
+                        items.add(PracticeItem(id, row.getLong(1), row.getText(2), row.getText(3),
+                            row.getInt(4).toString(), options))
+                    }
+                    options.add(AnswerOption(row.getInt(5).toString(), row.getText(6)))
+                }
+                items
+            }
+        } finally { db.close() }
     }
 
     private fun <T> personal(block: (SQLiteConnection) -> T): T {

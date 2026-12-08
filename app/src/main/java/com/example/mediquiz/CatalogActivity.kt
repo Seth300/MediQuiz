@@ -41,7 +41,6 @@ class CatalogActivity : ComponentActivity() {
         } finally { temp.delete() }
         val catalog = Catalog(file.path)
         val updates = Updates(File(filesDir, "published-programs.sqlite").path, catalog)
-        val practice by lazy { Practice(file.path, File(filesDir, "pilot-history.sqlite").path) }
         val preferences = getSharedPreferences("catalog", MODE_PRIVATE)
         setContent {
             MediQuizTheme {
@@ -90,10 +89,12 @@ class CatalogActivity : ComponentActivity() {
                     if (practicing.isNotEmpty() && course != null && plan != null) {
                         BackHandler { practicing = "area" }
                         val publicBank = if (practicing == "published") updates.quizBank(plan.id, course.id) else null
-                        val store = if (publicBank == null) practice else remember(plan.id, course.id) {
-                            Practice(file.path, File(filesDir, "history-${plan.id}-${course.id}.sqlite").path)
+                        val store = remember(plan.id, course.id, practicing) {
+                            val fixture = publicBank == null
+                            Practice(file.path, File(filesDir, course.historyFile(plan.id, fixture)).path,
+                                course.id.takeIf { fixture })
                         }
-                        PracticeScreen(store, publicBank) { practicing = "area" }
+                        PracticeScreen(course.title, store, publicBank) { practicing = "area" }
                         return@Surface
                     }
                     BackHandler(course != null) { courseId = null }
@@ -204,7 +205,7 @@ class CatalogActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PracticeScreen(practice: Practice, bank: List<it.mediquiz.catalog.PracticeItem>?, back: () -> Unit) {
+private fun PracticeScreen(courseTitle: String, practice: Practice, bank: List<it.mediquiz.catalog.PracticeItem>?, back: () -> Unit) {
     var subject by remember { mutableStateOf("") }
     var questions by remember { mutableStateOf(emptyList<it.mediquiz.catalog.PracticeItem>()) }
     var index by remember { mutableIntStateOf(0) }
@@ -215,7 +216,7 @@ private fun PracticeScreen(practice: Practice, bank: List<it.mediquiz.catalog.Pr
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { TextButton(onClick = back) { Text("Torna ai quiz") } }
-        item { Text(if (bank == null) "Anatomia umana II · Banca di test" else "Quiz pubblicati", style = MaterialTheme.typography.headlineSmall) }
+        item { Text(if (bank == null) "$courseTitle · Banca di test" else "$courseTitle · Quiz pubblicati", style = MaterialTheme.typography.headlineSmall) }
         if (bank == null) item { Text("Quesiti storici della repository. Soluzioni prive di revisione scientifica.") }
         if (question != null) {
             item { Text("Domanda ${index + 1} di ${questions.size}\n${question.prompt}") }

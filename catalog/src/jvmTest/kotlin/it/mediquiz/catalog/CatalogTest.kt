@@ -31,6 +31,20 @@ class CatalogTest {
         assertEquals("Semestri 1 e 2", catalog.sections("2025", 2, "Anatomia umana 2").single().semesters)
     }
 
+    @Test fun quizAreasUseTheSelectedBankAndPreserveExistingHistoryPaths() {
+        val exams = catalog.search("2019", 0, "")
+        assertEquals(41, exams.map { it.historyFile("2019", false) }.distinct().size)
+        val anatomy = exams.single { it.fixtureCount > 0 }
+        assertEquals(254, anatomy.fixtureCount)
+        assertEquals("pilot-history.sqlite", anatomy.historyFile("2019", true))
+        assertEquals("history-2019-au2.sqlite", anatomy.historyFile("2019", false))
+        val history = File.createTempFile("practice", ".sqlite")
+        try {
+            assertTrue(Practice(seed, history.path, "mei").draw("").isEmpty())
+            assertTrue(Practice(seed, history.path, null).draw("").isEmpty())
+        } finally { history.delete() }
+    }
+
     @Test fun annualCoursesAndAliases() {
         assertEquals(listOf("1","2"), catalog.search("2025", 2, "Anatomia umana 2").single().terms.map { it.module })
         assertEquals("au2", catalog.search("2019", 2, "anatomia umana 2").single().id)
@@ -71,22 +85,22 @@ class CatalogTest {
         val history = File.createTempFile("practice", ".sqlite")
         try {
             val quiz = PracticeItem("fixture", 1, "", "Fixture", "01", listOf(AnswerOption("01","A"),AnswerOption("1","B")))
-            assertFalse(Practice(seed,history.path).answer(quiz,"1"))
-            assertEquals("Risposte corrette: 0 su 1",Practice(seed,history.path).summary())
+            assertFalse(Practice(seed,history.path,null).answer(quiz,"1"))
+            assertEquals("Risposte corrette: 0 su 1",Practice(seed,history.path,null).summary())
         } finally { history.delete() }
     }
 
     @Test fun historicPracticePersistsItsOwnAnswerSnapshot() {
         val history = File.createTempFile("practice", ".sqlite")
         try {
-            val practice = Practice(seed, history.path)
+            val practice = Practice(seed, history.path, "au2")
             val set = practice.draw("SNC")
             assertTrue(set.isNotEmpty())
             assertTrue(set.all { it.subject == "SNC" })
             assertEquals(set.size, set.distinctBy { it.id }.size)
             val q = set.first()
             assertFalse(practice.answer(q, q.options.first { it.id != q.correct }.id))
-            val reopened = Practice(seed, history.path)
+            val reopened = Practice(seed, history.path, "au2")
             assertEquals("Risposte corrette: 0 su 1", reopened.summary())
             assertTrue(reopened.mistakes().single().contains(q.prompt))
         } finally { history.delete() }

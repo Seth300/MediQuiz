@@ -20,7 +20,13 @@ data class PlanActivity(val year: Int, val semester: String, val title: String, 
 
 data class StudyPlan(val id: String, val title: String, val source: String)
 data class Term(val semester: Int, val module: String, val sheet: String?, val program: String?)
-data class Course(val id: String, val title: String, val year: Int, val terms: List<Term>) {
+data class Course(val id: String, val title: String, val year: Int, val terms: List<Term>, val fixtureCount: Int) {
+    fun historyFile(plan: String, fixture: Boolean): String = when {
+        !fixture -> "history-$plan-$id.sqlite"
+        plan == "2019" && id == "au2" -> "pilot-history.sqlite"
+        else -> "fixture-$plan-$id.sqlite"
+    }
+
     val schedule: String get() = terms.joinToString(" · ") {
         if (it.module.isEmpty()) "Semestre ${it.semester}" else "Modulo ${it.module}, semestre ${it.semester}"
     }
@@ -62,7 +68,8 @@ class Catalog(path: String) {
             }.groupBy({ it.first }, { it.second })
             aliases = db.rows("SELECT alias,course FROM aliases") { it.getText(0) to it.getText(1) }.toMap()
             val parts = db.rows("""
-                SELECT p.plan,c.id,c.title,p.year,p.semester,p.module,s.source,g.academic_year,g.acquired,g.body
+                SELECT p.plan,c.id,c.title,p.year,p.semester,p.module,s.source,g.academic_year,g.acquired,g.body,
+                    CASE WHEN p.plan='2019' THEN (SELECT COUNT(*) FROM quiz q WHERE q.course=c.id) ELSE 0 END
                 FROM placements p JOIN courses c ON c.id=p.course
                 LEFT JOIN sheets s USING(plan,course,module)
                 LEFT JOIN programs g USING(plan,course,module)
@@ -70,7 +77,7 @@ class Catalog(path: String) {
             """.trimIndent()) {
                 val program = if (it.isNull(9)) null else "${it.getText(7)} · UniNA · ${it.getText(8)}\n\n${it.getText(9)}"
                 val term = Term(it.getInt(4), it.getText(5), if (it.isNull(6)) null else it.getText(6), program)
-                it.getText(0) to Course(it.getText(1), it.getText(2), it.getInt(3), listOf(term))
+                it.getText(0) to Course(it.getText(1), it.getText(2), it.getInt(3), listOf(term), it.getInt(10))
             }
             byPlan = parts.groupBy({ it.first }, { it.second }).mapValues { (_, rows) ->
                 rows.groupBy { it.id }.values.map { group ->
