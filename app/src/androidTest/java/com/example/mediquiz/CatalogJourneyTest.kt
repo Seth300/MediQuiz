@@ -26,6 +26,7 @@ class CatalogJourneyTest {
         val detail = app.onNode(hasScrollAction() and !hasSetTextAction())
         detail.performScrollToNode(hasText("Programma"))
         app.onNodeWithText("Programma").performClick()
+        detail.performScrollToNode(hasText("10) Gastrulazione", substring = true))
         app.onNodeWithText("10) Gastrulazione", substring = true).assertExists()
         detail.performScrollToNode(hasText("Quiz dell’esame"))
         app.onNodeWithText("Quiz dell’esame").performClick()

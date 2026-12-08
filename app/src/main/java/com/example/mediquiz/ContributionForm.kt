@@ -15,13 +15,14 @@ import it.mediquiz.catalog.Course
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun ContributionForm(plan: String, course: Course, kind: String, proof: String, back: () -> Unit) {
+fun ContributionForm(plan: String, course: Course, kind: String, proof: String, deadline: String?, back: () -> Unit) {
     val params = Uri.Builder().apply {
         appendQueryParameter("plan",plan)
         appendQueryParameter("course",course.id)
         appendQueryParameter("title",course.title)
         appendQueryParameter("kind",kind)
         appendQueryParameter("proof",proof)
+        if (deadline != null) appendQueryParameter("deadline", deadline)
         appendQueryParameter("api",BuildConfig.CATALOG_API)
         appendQueryParameter("key",BuildConfig.CATALOG_KEY)
     }.build().encodedQuery

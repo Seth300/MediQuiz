@@ -7,6 +7,7 @@ struct ContributionForm: UIViewRepresentable {
     let course: Course
     let kind: String
     let proof: String
+    var deadline: String? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
@@ -14,6 +15,7 @@ struct ContributionForm: UIViewRepresentable {
         var params = URLComponents()
         let values = [
             "plan":plan,"course":course.id,"title":course.title,"kind":kind,"proof":proof,
+            "deadline":deadline ?? "",
             "api":Bundle.main.object(forInfoDictionaryKey:"CatalogAPI") as? String ?? "",
             "key":Bundle.main.object(forInfoDictionaryKey:"CatalogKey") as? String ?? ""
         ]

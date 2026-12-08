@@ -83,7 +83,7 @@ class CatalogActivity : ComponentActivity() {
                     var section by rememberSaveable(courseId) { mutableStateOf("") }
                     if (formKind.isNotEmpty() && plan != null && course != null) {
                         BackHandler { formKind = "" }
-                        ContributionForm(plan.id,course,formKind,formProof) { formKind = "" }
+                        ContributionForm(plan.id, course, formKind, formProof, updates.openWindow(formProof)) { formKind = "" }
                         return@Surface
                     }
                     if (practicing.isNotEmpty() && course != null && plan != null) {

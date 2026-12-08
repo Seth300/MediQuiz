@@ -135,7 +135,9 @@ async function reload() {
 
   const queue = await request('/rest/v1/rpc/moderation_queue',{});
   submissions = queue.submissions; records = queue.records;
+  const previousSubmission = el('submission').value;
   el('submission').replaceChildren(...submissions.map(c=>new Option(c.kind+' · '+c.course+' · '+c.status+' · '+c.body.slice(0,40),c.receipt)));
+  if (submissions.some(c => c.receipt === previousSubmission)) el('submission').value = previousSubmission;
   el('origin').replaceChildren(...records.filter(r=>r.kind!=='quiz').map(r=>new Option(r.kind+' · '+r.body.slice(0,60),r.id)));
   submissionSelected(); dateSelected(); originSelected(); showPanel(activePanel);
 }
@@ -193,7 +195,10 @@ el('usepreview').onclick=()=>{
 function submissionSelected(){
   const c=submissions.find(c=>c.receipt===el('submission').value);
   el('edited').value=c?.edited_body || c?.body || '';
-  el('fragmentinfo').textContent=c ? [c.body,...c.options,c.presumed,c.proof,c.received_at].filter(Boolean).join(' · ') : '';
+  el('fragmentinfo').textContent = c
+    ? [c.course, c.kind, c.status, c.proof, c.received_at, c.body, ...c.options, c.presumed].filter(Boolean).join(' · ')
+    : 'Nessun contributo da rivedere.';
+  for (const id of ['approve', 'reject', 'retirestory']) el(id).disabled = !c;
 }
 function originSelected(){
   const record=records.find(r=>r.kind==='quiz' && r.source_record===el('origin').value && r.source_item===el('itemno').value);

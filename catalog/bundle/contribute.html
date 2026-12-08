@@ -16,7 +16,7 @@ button:disabled{opacity:.55;cursor:default}
 </style>
 <strong>MediQuiz</strong><h1 id="title"></h1><p id="context"></p>
 <form id="form"><label>Testo<textarea id="body" rows="6" required maxlength="20000"></textarea></label>
-<section id="written" hidden><label>Opzioni ricordate, una per riga<textarea id="options" rows="3"></textarea></label>
+<section id="written" hidden><p id="windowState"></p><label>Opzioni ricordate, una per riga<textarea id="options" rows="3"></textarea></label>
 <label>Risposta presunta<input id="presumed"></label></section>
 <p>La bozza è salvata su questo dispositivo. L’invio richiede un account studente.</p>
 <h2>Invio in revisione</h2><label>Email<input id="email" type="email" autocomplete="username" required></label>
@@ -38,6 +38,12 @@ let draft = JSON.parse(localStorage.getItem(storage) || 'null') || fresh();
 el('title').textContent = kind === 'scritto' ? 'Ricordo di una prova scritta' : 'Esperienza orale';
 el('context').textContent = params.get('title') + (proof ? ' · ' + proof : '');
 el('written').hidden = kind !== 'scritto';
+if (kind === 'scritto') {
+  const end = new Date(params.get('deadline') || '');
+  el('windowState').textContent = end.getTime() > Date.now()
+    ? 'Raccolta aperta fino al ' + end.toLocaleString('it-IT') + ' secondo l’ultimo aggiornamento.'
+    : 'La raccolta risulta chiusa nell’ultima copia locale. Puoi salvare la bozza.';
+}
 for (const key of ['body','options','presumed']) {
   el(key).value = draft[key];
   el(key).oninput = () => { draft[key]=el(key).value; localStorage.setItem(storage,JSON.stringify(draft)); el('message').textContent='Bozza salvata'; };

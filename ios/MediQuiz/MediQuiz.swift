@@ -114,16 +114,20 @@ struct CourseScreen: View {
     var body: some View {
         List {
             Section {
-                Text(course.title).font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
-                Text(plan.title)
-                Text("Anno \(course.year) · \(course.schedule)")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Anno \(course.year) · \(course.schedule)").font(.subheadline)
+                    Text(course.title).font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
+                    Text(plan.title).font(.footnote)
+                }
+                .padding(.vertical, 8)
+                .listRowBackground(Color.accentColor.opacity(0.12))
                 if let url = URL(string: plan.source) {
                     Link("Piano ufficiale UniNA (online)", destination: url)
                 }
             }
             Section("Prossimo appello") {
-                if nextDates.isEmpty { Text("Nessuna data futura pubblicata.") }
                 let next = nextDates
+                if next.isEmpty { Text("Nessuna data futura pubblicata.") }
                 ForEach(next, id: \.proof) { date in Text(date.displayText) }
                 if let source = next.first?.source, let url = URL(string: source) { Link("Fonte del prossimo appello (online)", destination: url) }
             }
@@ -153,7 +157,7 @@ struct CourseScreen: View {
                 ForEach(dates, id: \.proof) { date in
                     Text(date.displayText)
                     if date.kind == "scritto" {
-                        NavigationLink(feed.local.openWindow(proof: date.proof) == nil ? "Bozza dello scritto · raccolta chiusa" : "Invia un ricordo dello scritto") { ContributionForm(plan: plan.id, course: course, kind: "scritto", proof: date.proof) }
+                        NavigationLink(feed.local.openWindow(proof: date.proof) == nil ? "Bozza dello scritto · raccolta chiusa" : "Invia un ricordo dello scritto") { ContributionForm(plan: plan.id, course: course, kind: "scritto", proof: date.proof, deadline: feed.local.openWindow(proof: date.proof)) }
                     }
                     if date.kind == "orale" {
                         NavigationLink("Esperienza su questa prova") { ContributionForm(plan: plan.id, course: course, kind: "orale", proof: date.proof) }
