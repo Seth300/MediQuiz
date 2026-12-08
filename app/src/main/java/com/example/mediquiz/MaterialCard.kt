@@ -49,7 +49,7 @@ fun MaterialCard(item: Material, openLink: (String) -> Unit) {
             busy = true
             message = ""
             scope.launch {
-                try { withContext(Dispatchers.IO) { download(item,folder,file) }
+                try { withContext(Dispatchers.IO) { downloadMaterial(item,folder,file) }
                     versions.edit().putString(file.name,item.version).apply()
                     if (available != file) available?.delete()
                     local = file }
@@ -85,7 +85,7 @@ fun MaterialCard(item: Material, openLink: (String) -> Unit) {
     }
 }
 
-private fun download(item: Material, folder: File, file: File) {
+internal fun downloadMaterial(item: Material, folder: File, file: File) {
     folder.mkdirs()
     val temp = File.createTempFile("download", ".part", folder)
     try {
@@ -105,6 +105,7 @@ private fun download(item: Material, folder: File, file: File) {
             check(size == item.size.toLong())
         } }
         check(digest.digest().joinToString("") { "%02x".format(it) } == item.sha256)
+        PdfRenderer(ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY)).use { check(it.pageCount > 0) }
         check(temp.renameTo(file))
     } finally { temp.delete() }
 }

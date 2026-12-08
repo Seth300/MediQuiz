@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "catalog" / "importers"))
-from cycle import preview
+from cycle import extract_cycle
 
 
 class CycleIndex(HTMLParser):
@@ -63,17 +63,12 @@ def collect(index_url, year):
         issue = dict(identity=f"{year}/ciclo-{cycle}", source=url)
         try:
             html = page(url)
-            if cycle != "II":
-                issues.append(dict(issue, reason="Ciclo da riconciliare prima della pubblicazione"))
-                continue
-            full_year = year[:4] + "/" + str(int(year[:4]) + 1)
-            if full_year not in html:
-                raise ValueError("Anno di validità non corrispondente")
-            for plan,course,sitting,session,number,kind,day,source in preview(html,url):
-                key = year.replace("/", "-") + "/" + sitting.split("/",1)[1]
-                rows.append(dict(plan=plan, course=course, proof=f"{key}/{kind}", session=session,
+            dates, pending = extract_cycle(html,url,year,cycle)
+            for plan,course,sitting,session,number,kind,day,source in dates:
+                rows.append(dict(plan=plan, course=course, proof=f"{sitting}/{kind}", session=session,
                                  number=number, kind=kind, date=day, source=source, restriction=""))
-            issues.append(dict(issue, reason="Basi della medicina ed etica medica: verificare la denominazione"))
+            for key, reason in pending:
+                issues.append(dict(identity=f"{year}/ciclo-{cycle}/{key}", reason=reason, source=url))
         except (ValueError, OSError) as exc:
             issues.append(dict(issue, reason=str(exc)))
     return rows, issues

@@ -48,7 +48,8 @@ jobs:
           xcodegen generate
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if "iPhone" in d["name"]))')
           xcodebuild -project MediQuiz.xcodeproj -scheme MediQuiz -destination "id=$device" -parallel-testing-enabled NO -derivedDataPath build test
+          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/MediQuiz.app MediQuiz-simulator.zip
       - uses: actions/upload-artifact@v4
         with:
           name: MediQuiz-iOS-simulator
-          path: ios/build/Build/Products/Debug-iphonesimulator/MediQuiz.app
+          path: ios/MediQuiz-simulator.zip

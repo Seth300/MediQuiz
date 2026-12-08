@@ -1,6 +1,7 @@
 import SwiftUI
 import CryptoKit
 import QuickLook
+import PDFKit
 import MediCatalog
 
 struct MaterialRow: View {
@@ -58,7 +59,7 @@ struct MaterialRow: View {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let data = try Data(contentsOf: temporary, options: .mappedIfSafe)
             let hash = SHA256.hash(data: data).map { String(format:"%02x",$0) }.joined()
-            guard data.count == Int(item.size), hash == item.sha256 else { throw URLError(.cannotDecodeContentData) }
+            guard data.count == Int(item.size), hash == item.sha256, (PDFDocument(data: data)?.pageCount ?? 0) > 0 else { throw URLError(.cannotDecodeContentData) }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
             UserDefaults.standard.set(item.version,forKey:file.lastPathComponent)

@@ -20,6 +20,14 @@ class CatalogJourneyTest {
         app.onNodeWithText("Anno 2 · Anatomia umana II").performClick()
         app.onNodeWithText("Quiz offline · banca di test").performClick()
         app.onNodeWithText("Avvia quiz").performClick()
-        app.onNodeWithText("Domanda 1 di", substring = true).assertExists()
+        val list = app.onNode(hasScrollAction())
+        repeat(5) {
+            list.performScrollToNode(hasTestTag("answer-0"))
+            app.onNodeWithTag("answer-0").performClick()
+            list.performScrollToNode(hasText("Continua"))
+            app.onNodeWithText("Continua").performClick()
+        }
+        list.performScrollToNode(hasText("Punteggio:", substring = true))
+        app.onNodeWithText("Punteggio:", substring = true).assertExists()
     }
 }

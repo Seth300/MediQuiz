@@ -38,6 +38,15 @@ class CatalogTest {
         assertTrue(catalog.examDates("2019", "istologia").isEmpty())
     }
 
+    @Test fun calendarCoversReviewedCyclesWithoutMergingAnnualModules() {
+        val all = catalog.plans.flatMap { p -> catalog.search(p.id,0,"").flatMap { catalog.examDates(p.id,it.id) } }
+        assertEquals(413, all.size)
+        assertEquals(413, all.distinctBy { it.proof }.size)
+        val anatomy = catalog.examDates("2025","anatomia")
+        assertTrue(anatomy.any { "/III/" in it.proof && it.kind == "non specificato" })
+        assertTrue(anatomy.any { "/IV/" in it.proof && it.kind == "scritto" })
+    }
+
     @Test fun otherActivitiesStayDistinctFromCourses() {
         assertEquals(listOf(3, 9), catalog.otherActivities("2025", 6, "tesi").map { it.cfu })
         assertEquals("", catalog.otherActivities("2025", 4, "scelta").single().semester)

@@ -27,3 +27,7 @@ android {
     defaultConfig { minSdk = 24 }
     sourceSets["main"].assets.srcDir("bundle")
 }
+
+tasks.named("jvmTest") {
+    inputs.file(layout.projectDirectory.file("bundle/catalog-v1.sqlite"))
+}

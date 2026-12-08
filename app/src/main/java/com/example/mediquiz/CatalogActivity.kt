@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import it.mediquiz.catalog.Updates
@@ -190,7 +191,7 @@ private fun PracticeScreen(practice: Practice, bank: List<it.mediquiz.catalog.Pr
         if (question != null) {
             item { Text("Domanda ${index + 1} di ${questions.size}\n${question.prompt}") }
             items(question.options) { option ->
-                OutlinedButton(enabled = selected == null, onClick = {
+                OutlinedButton(modifier = Modifier.testTag("answer-" + option.id), enabled = selected == null, onClick = {
                     if (selected == null) {
                         if (practice.answer(question, option.id)) score++
                         selected = option.id
