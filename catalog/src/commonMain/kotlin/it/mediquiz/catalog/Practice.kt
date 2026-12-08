@@ -1,5 +1,7 @@
 package it.mediquiz.catalog
 
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 
@@ -22,14 +24,29 @@ class Practice(seed: String, private val history: String) {
                     it.getInt(4).toString(), options.getValue(it.getInt(0)))
             }
         } finally { db.close() }
-        personal { connection ->
-            connection.prepare("""CREATE TABLE IF NOT EXISTS attempts(
-                attempt INTEGER PRIMARY KEY, question INTEGER, revision INTEGER, subject TEXT,
-                prompt TEXT, selected INTEGER, selected_label TEXT, correct INTEGER, correct_label TEXT)""").use { it.step() }
+        personal { db ->
+            db.execSQL("BEGIN IMMEDIATE")
+            try {
+                val legacy = db.rows("PRAGMA table_info(attempts)") { it.getText(1) to it.getText(2) }
+                    .any { (name, type) -> name == "selected" && type == "INTEGER" }
+                if (legacy) db.execSQL("ALTER TABLE attempts RENAME TO old_attempts")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS attempts(
+                    attempt INTEGER PRIMARY KEY, question TEXT, revision INTEGER, subject TEXT,
+                    prompt TEXT, selected TEXT, selected_label TEXT, correct TEXT, correct_label TEXT)""")
+                if (legacy) {
+                    db.execSQL("""INSERT INTO attempts SELECT attempt,question,revision,subject,prompt,
+                        selected,selected_label,correct,correct_label FROM old_attempts""")
+                    db.execSQL("DROP TABLE old_attempts")
+                }
+                db.execSQL("COMMIT")
+            } catch (failure: Throwable) {
+                db.execSQL("ROLLBACK")
+                throw failure
+            }
         }
     }
 
-    private fun <T> personal(block: (androidx.sqlite.SQLiteConnection) -> T): T {
+    private fun <T> personal(block: (SQLiteConnection) -> T): T {
         val connection = BundledSQLiteDriver().open(history)
         try { return block(connection) } finally { connection.close() }
     }

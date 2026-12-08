@@ -25,6 +25,8 @@ class UpgradeTest {
             db.execSQL("""INSERT INTO questions VALUES(1,'Fixture domanda','au2','A","B','A','SNC')""")
             db.execSQL("INSERT INTO quiz_statistics VALUES('au2',3,'{}')")
             db.execSQL("INSERT INTO incorrect_answer_log VALUES(1,1,'B',1)")
+            db.execSQL("""INSERT INTO quiz_statistics VALUES('mi1',1,'{"MICROBIOLOGY":{"totalQuestionsAnswered":3,"totalCorrectAnswers":2}}')""")
+            db.execSQL("""INSERT INTO quiz_statistics VALUES('mei',2,'{"MICROBIOLOGY":{"totalQuestionsAnswered":4,"totalCorrectAnswers":3}}')""")
             db.version = 7
         }
         val room = Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(MIGRATION_7_8).build()
@@ -43,8 +45,15 @@ class UpgradeTest {
             db.query("SELECT correctAnswer FROM questions JOIN incorrect_answer_log ON questions.id=questionId").use {
                 assertTrue(it.moveToFirst()); assertEquals("A",it.getString(0))
             }
-            db.query("SELECT totalQuizzesCompleted FROM quiz_statistics").use {
+            db.query("SELECT totalQuizzesCompleted FROM quiz_statistics WHERE examId='au2'").use {
                 assertTrue(it.moveToFirst()); assertEquals(3,it.getInt(0))
+            }
+            db.query("SELECT totalQuizzesCompleted,subjectStats FROM quiz_statistics WHERE examId='mei'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(3,it.getInt(0))
+                val sum = org.json.JSONObject(it.getString(1)).getJSONObject("MICROBIOLOGY")
+                assertEquals(7,sum.getInt("totalQuestionsAnswered"))
+                assertEquals(5,sum.getInt("totalCorrectAnswers"))
             }
         } finally { room.close(); ctx.deleteDatabase(name) }
     }

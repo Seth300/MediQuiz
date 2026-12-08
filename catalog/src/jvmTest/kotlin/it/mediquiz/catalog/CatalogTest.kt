@@ -52,6 +52,15 @@ class CatalogTest {
         assertEquals("", catalog.otherActivities("2025", 4, "scelta").single().semester)
     }
 
+    @Test fun distinctTextOptionIdsRemainDistinctAfterReopening() {
+        val history = File.createTempFile("practice", ".sqlite")
+        try {
+            val quiz = PracticeItem("fixture", 1, "", "Fixture", "01", listOf(AnswerOption("01","A"),AnswerOption("1","B")))
+            assertFalse(Practice(seed,history.path).answer(quiz,"1"))
+            assertEquals("Risposte corrette: 0 su 1",Practice(seed,history.path).summary())
+        } finally { history.delete() }
+    }
+
     @Test fun historicPracticePersistsItsOwnAnswerSnapshot() {
         val history = File.createTempFile("practice", ".sqlite")
         try {
