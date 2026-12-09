@@ -20,11 +20,26 @@ class CatalogJourneyTest {
         app.onNodeWithText(title).performClick()
     }
 
+    private fun openQuizArea() {
+        val list = app.onNode(hasScrollAction() and !hasSetTextAction())
+        list.performScrollToNode(hasText("Quiz dell’esame"))
+        app.onNodeWithText("Quiz dell’esame").performClick()
+        // The menu is populated after Room and DataStore finish loading.
+        app.waitUntil(timeoutMillis = 10_000) {
+            app.onAllNodesWithText("Solo domande sbagliate").fetchSemanticsNodes().isNotEmpty() ||
+                app.onAllNodesWithText("Nessun quesito pubblicato per questo esame.").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun offlineCatalogProgramAndPilot() {
         app.onNodeWithText("Immatricolati dal 2025/26").performClick()
         searchAndOpen("Istologia", "Istologia ed embriologia umana", "Anno 1 · Semestre 2")
+        val detail = app.onNode(hasScrollAction() and !hasSetTextAction())
+        detail.performScrollToNode(hasText("Programma"))
+        app.onNodeWithText("Programma").performClick()
+        detail.performScrollToNode(hasText("10) Gastrulazione", substring = true))
         app.onNodeWithText("10) Gastrulazione", substring = true).assertExists()
-        app.onNodeWithText("Quiz dell’esame").performClick()
+        openQuizArea()
         app.onNodeWithText("Nessun quesito pubblicato per questo esame.").assertExists()
         app.onNodeWithText("Quiz offline · banca di test").assertDoesNotExist()
         app.onNodeWithText("Torna alla scheda").performClick()
@@ -32,7 +47,7 @@ class CatalogJourneyTest {
         app.onNodeWithText("Cambia piano", substring = true).performClick()
         app.onNodeWithText("Immatricolati dal 2019/20 al 2023/24").performClick()
         searchAndOpen("mi1", "Microbiologia ed immunologia", "Anno 2 · Semestre 2")
-        app.onNodeWithText("Quiz dell’esame").performClick()
+        openQuizArea()
         val tools = app.onNode(hasScrollAction())
         tools.performScrollToNode(hasText("Statistiche"))
         app.onNodeWithText("Statistiche").performClick()
@@ -46,7 +61,7 @@ class CatalogJourneyTest {
         app.onNodeWithText("Torna alla scheda").performClick()
         app.onNodeWithText("Torna al catalogo").performClick()
         searchAndOpen("Anatomia umana 2", "Anatomia umana II", "Anno 2 · Semestre 2")
-        app.onNodeWithText("Quiz dell’esame").performClick()
+        openQuizArea()
         tools.performScrollToNode(hasText("Argomenti · Tutti"))
         app.onNodeWithText("Argomenti · Tutti").performClick()
         tools.performScrollToNode(hasText("FEGATO"))
@@ -59,6 +74,8 @@ class CatalogJourneyTest {
         repeat(5) {
             list.performScrollToNode(hasTestTag("answer-0"))
             app.onNodeWithTag("answer-0").performClick()
+            list.performScrollToNode(hasText("Conferma risposta"))
+            app.onNodeWithText("Conferma risposta").performClick()
             list.performScrollToNode(hasText("Continua"))
             app.onNodeWithText("Continua").performClick()
         }

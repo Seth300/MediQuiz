@@ -13,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -20,7 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.Alignment
-import com.example.mediquiz.ui.theme.MediQuizTheme
 import it.mediquiz.catalog.Updates
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ class CatalogActivity : ComponentActivity() {
         val updates = Updates(File(filesDir, "published-programs.sqlite").path, catalog)
         val preferences = getSharedPreferences("catalog", MODE_PRIVATE)
         setContent {
-            MediQuizTheme {
+            MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFA0DBC2)) else lightColorScheme(primary = Color(0xFF005949), surface = Color(0xFFFBFCF8), primaryContainer = Color(0xFFDFF1E8))) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val scope = rememberCoroutineScope()
                     var revision by remember { mutableLongStateOf(updates.revision()) }
@@ -58,7 +59,7 @@ class CatalogActivity : ComponentActivity() {
                         if (!busy && BuildConfig.CATALOG_API.isNotBlank()) {
                             busy = true
                             scope.launch {
-                                try { revision = syncPrograms(updates); syncMessage = "Programmi aggiornati · revisione $revision" }
+                                try { revision = syncPrograms(updates); preferences.edit().putLong("syncTime", System.currentTimeMillis()).apply(); syncMessage = "Copia aggiornata · revisione $revision" }
                                 catch (e: Exception) { syncMessage = "Aggiornamento non riuscito. Ultima copia disponibile offline." }
                                 finally { busy = false }
                             }
@@ -79,9 +80,10 @@ class CatalogActivity : ComponentActivity() {
                     }
                     val catalogScroll = androidx.compose.foundation.lazy.rememberLazyListState()
                     LaunchedEffect(planId, year, query) { catalogScroll.scrollToItem(0) }
+                    var section by rememberSaveable(courseId) { mutableStateOf("") }
                     if (formKind.isNotEmpty() && plan != null && course != null) {
                         BackHandler { formKind = "" }
-                        ContributionForm(plan.id,course,formKind,formProof) { formKind = "" }
+                        ContributionForm(plan.id, course, formKind, formProof, updates.openWindow(formProof)) { formKind = "" }
                         return@Surface
                     }
                     if (practicing.isNotEmpty() && course != null && plan != null) {
@@ -131,10 +133,15 @@ class CatalogActivity : ComponentActivity() {
                                 }
                             }
                             if (BuildConfig.CATALOG_API.isNotBlank()) item {
-                                TextButton(enabled = !busy, onClick = { sync() }) { Text("Aggiorna programmi e appelli") }
+                                TextButton(enabled = !busy, onClick = { sync() }) { Text(if (busy) "Aggiornamento in corso…" else "Aggiorna programmi e appelli") }
                                 if (syncMessage.isNotEmpty()) Text(syncMessage)
+                                val last = preferences.getLong("syncTime", 0)
+                                if (last > 0) Text("Ultimo aggiornamento · " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last)), style = MaterialTheme.typography.bodySmall)
                             }
-                            if (sections.isEmpty()) item { Text("Nessun esame corrisponde alla ricerca.") }
+                            if (sections.isEmpty() && catalog.otherActivities(plan.id, year, query).isEmpty()) item {
+                                Text("Nessun esame corrisponde alla ricerca.")
+                                TextButton(onClick = { query = ""; year = 0 }) { Text("Azzera filtri") }
+                            }
                             sections.forEach { section ->
                                 item(key = section.title) {
                                     Text(section.title, style = MaterialTheme.typography.titleMedium,
@@ -154,8 +161,29 @@ class CatalogActivity : ComponentActivity() {
                             items(activities) { Text(it.displayText) }
                         } else {
                             item { TextButton(onClick = { courseId = null }) { Text("Torna al catalogo") } }
-                            item { Text(course.title, style = MaterialTheme.typography.headlineMedium) }
-                            item { Text("${plan.title}\nAnno ${course.year} · ${course.schedule}") }
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("Anno ${course.year} · ${course.schedule}")
+                                        Text(course.title, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
+                                        Text(plan.title, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            val dates = updates.examDates(plan.id, course.id)
+                            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply {
+                                timeZone = java.util.TimeZone.getTimeZone("Europe/Rome")
+                            }.format(java.util.Date())
+                            val upcoming = dates.filter { it.date >= today }
+                            val next = upcoming.firstOrNull()
+                            item {
+                                Text("Prossimo appello", style = MaterialTheme.typography.titleLarge)
+                                if (next == null) Text("Nessuna data futura pubblicata.")
+                                else {
+                                    upcoming.filter { it.sittingID == next.sittingID }.forEach { Text(it.displayText) }
+                                    SourceButton("Fonte del prossimo appello (online)", next.source)
+                                }
+                            }
                             item {
                                 Button(onClick = { practicing = "area" }, modifier = Modifier.fillMaxWidth()) {
                                     Icon(Icons.AutoMirrored.Filled.MenuBook, null)
@@ -164,34 +192,53 @@ class CatalogActivity : ComponentActivity() {
                                 }
                             }
                             item { SourceButton("Piano ufficiale UniNA (online)", plan.source) }
-                            items(course.terms) { term ->
-                                val published = remember(course.id, plan.id, term, revision) { updates.program(plan.id, course.id, term) }
-                                Text(published.text ?: "Programma offline non disponibile")
-                                published.source?.let { SourceButton("Fonte del programma ${if (term.module.isEmpty()) "" else "· modulo ${term.module}"} (online)", it) }
-                            }
-                            val dates = updates.examDates(plan.id, course.id)
-                            if (dates.isEmpty()) item { Text("Appelli · Nessun contenuto pubblicato") }
-                            else {
-                                item { SourceButton("Appelli · Fonte UniNA (online)", dates.first().source) }
-                                items(dates) { date ->
-                                    Text(date.displayText)
-                                    if (date.kind == "scritto")
-                                        TextButton(onClick = { formKind = "scritto"; formProof = date.proof }) { Text(if (updates.openWindow(date.proof) == null) "Bozza dello scritto · raccolta chiusa" else "Invia un ricordo dello scritto") }
-                                    if (date.kind == "orale")
-                                        TextButton(onClick = { formKind = "orale"; formProof = date.proof }) { Text("Esperienza su questa prova") }
+                            item { SectionButton("Programma", section == "Programma") { section = if (section == "Programma") "" else "Programma" } }
+                            if (section == "Programma") {
+                                items(course.terms) { term ->
+                                    val published = remember(course.id, plan.id, term, revision) { updates.program(plan.id, course.id, term) }
+                                    Text(published.text ?: "Programma offline non disponibile")
+                                    published.source?.let { SourceButton("Fonte del programma ${if (term.module.isEmpty()) "" else "· modulo ${term.module}"} (online)", it) }
                                 }
                             }
-                            val materials = updates.materials(plan.id, course.id)
-                            if (materials.isEmpty()) item { Text("Materiali · Nessun contenuto pubblicato") }
-                            items(materials, key = { it.id }) { MaterialCard(it, ::openSource) }
-                            val stories = updates.experiences(plan.id,course.id)
-                            if (stories.isEmpty()) item { Text("Esperienze approvate · Nessun contenuto pubblicato") }
-                            items(stories) { Text("${it.kind}${if (it.partial) " · incompleta" else ""}\n${it.body}") }
-                            item { TextButton(onClick = { formKind = "orale"; formProof = "" }) { Text("Scrivi un’esperienza orale") } }
+                            item { SectionButton("Tutti gli appelli", section == "Tutti gli appelli") { section = if (section == "Tutti gli appelli") "" else "Tutti gli appelli" } }
+                            if (section == "Tutti gli appelli") {
+                                if (dates.isEmpty()) item { Text("Appelli · Nessun contenuto pubblicato") }
+                                else {
+                                    item { SourceButton("Appelli · Fonte UniNA (online)", dates.first().source) }
+                                    items(dates) { date ->
+                                        Text(date.displayText)
+                                        if (date.kind == "scritto")
+                                            TextButton(onClick = { formKind = "scritto"; formProof = date.proof }) { Text(if (updates.openWindow(date.proof) == null) "Bozza dello scritto · raccolta chiusa" else "Invia un ricordo dello scritto") }
+                                        if (date.kind == "orale")
+                                            TextButton(onClick = { formKind = "orale"; formProof = date.proof }) { Text("Esperienza su questa prova") }
+                                    }
+                                }
+                            }
+                            item { SectionButton("Materiali", section == "Materiali") { section = if (section == "Materiali") "" else "Materiali" } }
+                            if (section == "Materiali") {
+                                val materials = updates.materials(plan.id, course.id)
+                                if (materials.isEmpty()) item { Text("Materiali · Nessun contenuto pubblicato") }
+                                items(materials, key = { it.id }) { MaterialCard(it, ::openSource) }
+                            }
+                            item { SectionButton("Esperienze", section == "Esperienze") { section = if (section == "Esperienze") "" else "Esperienze" } }
+                            if (section == "Esperienze") {
+                                val stories = updates.experiences(plan.id,course.id)
+                                if (stories.isEmpty()) item { Text("Esperienze approvate · Nessun contenuto pubblicato") }
+                                items(stories) { Text("${it.kind}${if (it.partial) " · incompleta" else ""}\n${it.body}") }
+                                item { TextButton(onClick = { formKind = "orale"; formProof = "" }) { Text("Scrivi un’esperienza orale") } }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun SectionButton(title: String, expanded: Boolean, toggle: () -> Unit) {
+        OutlinedButton(onClick = toggle, modifier = Modifier.fillMaxWidth()) {
+            Text(title, modifier = Modifier.weight(1f))
+            Text(if (expanded) "Chiudi" else "Apri")
         }
     }
 

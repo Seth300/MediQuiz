@@ -56,6 +56,7 @@ internal fun CourseQuizArea(plan: StudyPlan, course: Course, training: ExamTrain
     var index by rememberSaveable { mutableIntStateOf(0) }
     var score by rememberSaveable { mutableIntStateOf(0) }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
     val back = { if (screen == "home") onBack() else screen = "home" }
     BackHandler(onBack = back)
     val scope = rememberCoroutineScope()
@@ -100,7 +101,7 @@ internal fun CourseQuizArea(plan: StudyPlan, course: Course, training: ExamTrain
                         }
                         item { Button(enabled = available.isNotEmpty(), onClick = {
                             questions = training.draw(available, filter.toList(), count)
-                            index = 0; score = 0; picked = null; screen = "run"
+                            index = 0; score = 0; picked = null; confirmed = false; screen = "run"
                         }, modifier = Modifier.fillMaxWidth()) { Text("Avvia quiz") } }
                         item { OutlinedButton(onClick = { screen = "stats" }) { Text("Statistiche") } }
                         item { OutlinedButton(onClick = { screen = "errors" }) { Text("Ripassa gli errori") } }
@@ -145,18 +146,30 @@ internal fun CourseQuizArea(plan: StudyPlan, course: Course, training: ExamTrain
                     }
                 }
                 "run" -> questions.getOrNull(index)?.let { q ->
-                    item { Text("Domanda ${index+1} di ${questions.size}"); Text(training.source(q)); Text(q.prompt) }
-                    items(q.options) { option ->
-                        OutlinedButton(modifier = Modifier.testTag("answer-" + option.id), enabled = picked == null, onClick = {
-                            if (picked == null) {
-                                if (training.answer(q, option.id, index == questions.lastIndex)) score++
-                                picked = option.id
-                            }
-                        }) { Text(option.label) }
+                    item {
+                        LinearProgressIndicator(progress = { (index + 1f) / questions.size }, modifier = Modifier.fillMaxWidth())
+                        Text("Domanda ${index + 1} di ${questions.size}")
+                        Text(training.source(q), style = MaterialTheme.typography.bodySmall)
+                        Text(q.prompt, style = MaterialTheme.typography.titleLarge)
                     }
-                    if (picked != null) item {
+                    items(q.options) { option ->
+                        FilterChip(
+                            selected = picked == option.id, enabled = !confirmed,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("answer-" + option.id),
+                            onClick = { picked = option.id }, label = { Text(option.label) }
+                        )
+                    }
+                    if (!confirmed) item {
+                        Button(enabled = picked != null, onClick = {
+                            if (!confirmed) picked?.let { answer ->
+                                if (training.answer(q, answer, index == questions.lastIndex)) score++
+                                confirmed = true
+                            }
+                        }) { Text("Conferma risposta") }
+                    } else item {
+                        Text(if (picked == q.correct) "Risposta corretta" else "Risposta errata")
                         Text("Soluzione registrata: " + q.options.first { it.id == q.correct }.label)
-                        Button(onClick = { index++; picked = null; if (index == questions.size) screen = "home" }) { Text("Continua") }
+                        Button(onClick = { index++; picked = null; confirmed = false; if (index == questions.size) screen = "home" }) { Text("Continua") }
                     }
                 }
             }

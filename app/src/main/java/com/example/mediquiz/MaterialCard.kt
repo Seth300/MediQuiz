@@ -34,6 +34,8 @@ fun MaterialCard(item: Material, openLink: (String) -> Unit) {
     var message by remember { mutableStateOf("") }
     var viewing by remember { mutableStateOf(false) }
     Text("${item.title} · ${item.version}")
+    if (!item.downloadable) Text("Solo online")
+    else if (local == null) Text("Scaricabile")
     val available = local
     if (available != null && item.downloadable) {
         Text("Sul dispositivo · " + (versions.getString(available.name, null) ?: available.name.takeLast(16)))
